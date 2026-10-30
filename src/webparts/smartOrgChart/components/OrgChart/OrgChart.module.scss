@@ -55,6 +55,13 @@
   &:hover { background: #eef4ff; border-color: $ms-color-themePrimary; color: $ms-color-themePrimary; }
 }
 
+/* Narrow web part: Expand/Collapse show only their icons (full names stay in the tooltips)
+   so the toolbar fits on one row. Sized by the toolbar's own width, not the browser's. */
+.chartToolbar { container-type: inline-size; }
+@container (max-width: 1200px) {
+  .chartActionLabel { display: none; }
+}
+
 /* ── Toolbar popup anchors (filter, theme) ── */
 
 .toolbarPopupAnchor {

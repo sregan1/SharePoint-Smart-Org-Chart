@@ -28,7 +28,7 @@
         "orgChartLabel": "",
         "theme": "modern",
         "accentColor": "#0078d4",
-        "defaultLayout": "drill",
+        "defaultLayout": "vertical",
         "defaultZoom": 0,
         "defaultFontScale": 1,
         "enableFindMe": true,

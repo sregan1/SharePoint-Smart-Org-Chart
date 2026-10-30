@@ -60,15 +60,36 @@ export class TreeCanvas extends React.Component<ITreeCanvasProps, { active: bool
     el.addEventListener('wheel', this.wheel, { passive: false });
     this.observer = new ResizeObserver(() => {
       if (this.automatic) this.openView();
+      else this.keepInView();   // the tree changed size under a manual camera
     });
     this.observer.observe(el);
     this.observer.observe(content);
     const initial = this.props.initialCamera;
     if (!(initial && !initial.auto && this.restore(initial))) this.reset();
+    this.keepInView();
+  }
+
+  // A saved or fixed-zoom camera can leave the viewport looking at empty space. Once the
+  // opening camera has painted, if no card is on screen, fall back to the automatic view.
+  private keepInView(): void {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const v = this.viewport.current;
+      const c = this.content.current;
+      if (!v || !c) return;
+      const b = v.getBoundingClientRect();
+      const cards = c.querySelectorAll('[data-soc-id]');
+      if (!b.width || !b.height || !cards.length) return;
+      for (let i = 0; i < cards.length; i++) {
+        const a = cards[i].getBoundingClientRect();
+        if (a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom) return;
+      }
+      this.automatic = true;
+      this.openView();
+    }));
   }
 
   public componentDidUpdate(prev: ITreeCanvasProps): void {
-    if (prev.defaultZoom !== this.props.defaultZoom) this.reset();
+    if (prev.defaultZoom !== this.props.defaultZoom) { this.reset(); this.keepInView(); }
   }
 
   public componentWillUnmount(): void {
@@ -176,8 +197,37 @@ export class TreeCanvas extends React.Component<ITreeCanvasProps, { active: bool
   public reset = (): void => {
     this.automatic = !(this.props.defaultZoom > 0);
     if (this.automatic) this.openView();
-    else this.center(this.props.defaultZoom);
+    else this.openAt(this.props.defaultZoom);
   };
+
+  // A fixed zoom: centered if the whole tree fits at it, otherwise looking at the root,
+  // never at the middle of a tree too big to fit
+  private openAt(zoom: number): void {
+    const v = this.viewport.current;
+    const c = this.content.current;
+    if (!v || !c) return;
+    const z = clampZoom(zoom);
+    if (c.offsetWidth * z <= v.clientWidth && c.offsetHeight * z <= v.clientHeight) this.center(z);
+    else this.placeAtRoot(z);
+  }
+
+  // Puts the root card in view at the given zoom: top-center of a top-down tree,
+  // top-left of a left-to-right one
+  private placeAtRoot(zoom: number): boolean {
+    const v = this.viewport.current;
+    const c = this.content.current;
+    const root = c && c.querySelector('[data-soc-id]') as HTMLElement | null;
+    const rootCenter = root && this.cardCenter(root);
+    if (!v || !root || !rootCenter) return false;
+    this.zoom = clampZoom(zoom);
+    this.x = this.props.layout === 'horizontal'
+      ? OPEN_MARGIN_PX - (rootCenter.x - root.offsetWidth / 2) * this.zoom
+      : v.clientWidth / 2 - rootCenter.x * this.zoom;
+    this.y = OPEN_MARGIN_PX - (rootCenter.y - root.offsetHeight / 2) * this.zoom;
+    this.paint();
+    this.props.onZoom(this.zoom);
+    return true;
+  }
 
   // The zoom at which the whole tree fits the viewport (never above 100%)
   private fitZoom(): number | undefined {
@@ -204,14 +254,7 @@ export class TreeCanvas extends React.Component<ITreeCanvasProps, { active: bool
       this.center(fit);
       return;
     }
-    this.zoom = OPEN_MIN_ZOOM;
-    // The root card sits at the top-left of a left-to-right tree and top-center of a top-down one
-    this.x = this.props.layout === 'horizontal'
-      ? OPEN_MARGIN_PX - (rootCenter.x - root.offsetWidth / 2) * this.zoom
-      : v.clientWidth / 2 - rootCenter.x * this.zoom;
-    this.y = OPEN_MARGIN_PX - (rootCenter.y - root.offsetHeight / 2) * this.zoom;
-    this.paint();
-    this.props.onZoom(this.zoom);
+    this.placeAtRoot(OPEN_MIN_ZOOM);
   }
 
   /** Zooms out until the whole tree is in view, however small that makes it. */

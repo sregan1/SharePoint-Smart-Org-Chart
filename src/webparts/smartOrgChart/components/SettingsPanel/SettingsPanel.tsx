@@ -16,11 +16,6 @@ interface ISettingsPanelState {
   draft: IUserSettings;
 }
 
-const alphabetOptions: IDropdownOption[] = [
-  { key: 'firstName', text: strings.Settings_AlphabetFirstName },
-  { key: 'lastName', text: strings.Settings_AlphabetLastName }
-];
-
 const cardSizeOptions: IDropdownOption[] = [
   { key: 'small', text: strings.Settings_CardSizeSmall },
   { key: 'medium', text: strings.Settings_CardSizeMedium },
@@ -88,18 +83,10 @@ export class SettingsPanel extends React.Component<ISettingsPanelProps, ISetting
           </Separator>
 
           <Dropdown
-            label={strings.Settings_AlphabetFilterByLabel}
-            selectedKey={draft.alphabetFilterField}
-            options={alphabetOptions}
-            onChange={(_, o) => o && this._update('alphabetFilterField', o.key as 'firstName' | 'lastName')}
-          />
-
-          <Dropdown
             label={strings.Settings_CardSizeLabel}
             selectedKey={draft.cardSize}
             options={cardSizeOptions}
             onChange={(_, o) => o && this._update('cardSize', o.key as 'small' | 'medium' | 'large')}
-            className={styles.field}
           />
 
           <Dropdown

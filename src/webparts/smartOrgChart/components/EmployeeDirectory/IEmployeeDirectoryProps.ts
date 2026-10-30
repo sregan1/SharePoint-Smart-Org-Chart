@@ -4,6 +4,7 @@ import { OrgChartTheme } from '../ISmartOrgChartProps';
 export interface IEmployeeDirectoryProps {
   graphService: GraphService;
   alphabetFilterField: 'firstName' | 'lastName';
+  onAlphabetFieldChange: (field: 'firstName' | 'lastName') => void;
   cardSize: 'small' | 'medium' | 'large';
   showEmail: boolean;
   showPhone: boolean;

@@ -51,7 +51,15 @@ async function wait(ms) {
   return new Promise(r => setTimeout(r, ms));
 }
 
+// Optional filter: `npm run demo:screenshots -- 04 13` rewrites only files whose
+// names start with one of the given prefixes. Everything else is left untouched.
+const ONLY = process.argv.slice(2);
+function wanted(filename) {
+  return ONLY.length === 0 || ONLY.some(p => filename.startsWith(p));
+}
+
 async function screenshot(page, filename, clip) {
+  if (!wanted(filename)) return;
   const outPath = path.join(SHOTS_DIR, filename);
   const opts = { path: outPath, type: 'png' };
   if (clip) opts.clip = clip;
@@ -163,11 +171,13 @@ async function clickAndWait(page, selector, ms = 600) {
     await screenshot(page, '08-orgchart-vertical.png');
     // Also the main "overview" hero shot — the tree reads better than the
     // plain directory grid (03-directory-overview.png already covers that).
-    fs.copyFileSync(
-      path.join(SHOTS_DIR, '08-orgchart-vertical.png'),
-      path.join(SHOTS_DIR, '01-overview.png')
-    );
-    console.log('  ✓ 01-overview.png (copy of 08-orgchart-vertical.png)');
+    if (wanted('01-overview.png')) {
+      fs.copyFileSync(
+        path.join(SHOTS_DIR, '08-orgchart-vertical.png'),
+        path.join(SHOTS_DIR, '01-overview.png')
+      );
+      console.log('  ✓ 01-overview.png (copy of 08-orgchart-vertical.png)');
+    }
 
     // ── 09 Toolbar close-up ──────────────────────────────────────────────────
     const toolbarBox = await page.evaluate(() => {
@@ -246,14 +256,14 @@ async function clickAndWait(page, selector, ms = 600) {
     await screenshot(page, '13-preferences-panel.png');
 
     // ── 14 Property pane — SharePoint only; write a note file instead ─────────
-    fs.writeFileSync(
+    if (wanted('14-property-pane.txt')) fs.writeFileSync(
       path.join(SHOTS_DIR, '14-property-pane.txt'),
       'This screenshot must be taken from SharePoint Edit mode (property pane is SharePoint-only).\n' +
       'Capture (or re-capture) the Visual Style group with Chart Theme = Custom, showing the accent-color\n' +
       'picker (swatch, hex, RGB, contrast indicator), and the Custom Attributes group with a couple of\n' +
       'example rows configured.\n'
     );
-    console.log('  ✓ 14-property-pane.txt (placeholder note)');
+    if (wanted('14-property-pane.txt')) console.log('  ✓ 14-property-pane.txt (placeholder note)');
 
     // ── 15 Theme comparison — five separate shots ─────────────────────────────
     for (const theme of ['modern', 'minimal', 'corporate', 'dark', 'custom']) {
@@ -261,11 +271,13 @@ async function clickAndWait(page, selector, ms = 600) {
       await screenshot(page, `15-theme-${theme}.png`);
     }
     // Also save a combined strip if possible (just use modern as the primary 15 shot)
-    fs.copyFileSync(
-      path.join(SHOTS_DIR, '15-theme-modern.png'),
-      path.join(SHOTS_DIR, '15-themes.png')
-    );
-    console.log('  ✓ 15-themes.png (also saved 15-theme-modern/minimal/corporate/dark.png)');
+    if (wanted('15-themes.png')) {
+      fs.copyFileSync(
+        path.join(SHOTS_DIR, '15-theme-modern.png'),
+        path.join(SHOTS_DIR, '15-themes.png')
+      );
+      console.log('  ✓ 15-themes.png (also saved 15-theme-modern/minimal/corporate/dark.png)');
+    }
 
     // ── 17 Directory list view ────────────────────────────────────────────────
     await goAndWait(page, '/?view=directory');

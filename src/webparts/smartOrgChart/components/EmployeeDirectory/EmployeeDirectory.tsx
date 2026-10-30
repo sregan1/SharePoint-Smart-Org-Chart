@@ -53,6 +53,7 @@ interface IUserIndex {
   searchKey: string;
   firstLetter: string;
   lastLetter: string;
+  lastNameKey: string;
 }
 
 interface IFilterCache {
@@ -218,6 +219,7 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
           .join('\n'),
         firstLetter: letterBucket(this._getFirstName(u.displayName)),
         lastLetter: letterBucket(this._getLastName(u.displayName)),
+        lastNameKey: (this._getLastName(u.displayName) + ' ' + (u.displayName || '')).toLowerCase(),
       });
     });
     this._index = index;
@@ -330,6 +332,13 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
 
     if (selectedDepartment) result = result.filter(u => u.department === selectedDepartment);
     if (selectedOffice) result = result.filter(u => u.officeLocation === selectedOffice);
+
+    // The list is ordered by first name as loaded; in Last Name mode reorder it so the
+    // switch has a visible effect even with "All" selected
+    if (alphabetFilterField === 'lastName') {
+      const key = (u: IGraphUser): string => { const e = index.get(u.id); return e ? e.lastNameKey : ''; };
+      result = result.slice().sort((a, b) => key(a).localeCompare(key(b)));
+    }
 
     this._filterCache = {
       users, query, letter: selectedLetter, dept: selectedDepartment,
@@ -769,6 +778,15 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
               </button>
             );
           })}
+          <button
+            className={styles.letterBtn}
+            style={{ marginLeft: 'auto', width: 'auto', padding: '0 10px' }}
+            onClick={() => this.props.onAlphabetFieldChange(this.props.alphabetFilterField === 'firstName' ? 'lastName' : 'firstName')}
+            title={strings.Settings_AlphabetFilterByLabel}
+            aria-label={`${strings.Settings_AlphabetFilterByLabel}: ${this.props.alphabetFilterField === 'firstName' ? strings.Settings_AlphabetFirstName : strings.Settings_AlphabetLastName}`}
+          >
+            {this.props.alphabetFilterField === 'firstName' ? strings.Settings_AlphabetFirstName : strings.Settings_AlphabetLastName}
+          </button>
         </div>
 
         {/* ── Result count + top pagination ── */}

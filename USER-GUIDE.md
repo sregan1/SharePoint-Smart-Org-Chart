@@ -1,5 +1,5 @@
 # Smart Org Chart — User Guide
-**Version 1.5.0**
+**Version 1.5.1**
 
 Smart Org Chart is a SharePoint web part that gives your organization two complementary views of its people data: a searchable **Employee Directory** and an interactive **Org Chart**, both powered by Microsoft Graph.
 
@@ -58,7 +58,7 @@ The Employee Directory displays your organization's people as a paginated grid o
 
 ### A–Z filter
 
-Click any letter in the alphabet bar to filter the list to employees whose first name (or last name, depending on your [preference](#6-user-preferences)) starts with that letter. Click the active letter again, or click **All**, to clear the filter.
+Click any letter in the alphabet bar to filter the list to employees whose first name (or last name) starts with that letter. Use the small **First Name / Last Name** button at the right end of the bar to switch which part of the name is filtered. Last Name also sorts the whole list by last name, so you can see the change even with **All** selected. Your choice is remembered. Click the active letter again, or click **All**, to clear the filter.
 
 ![Alphabet filter bar with the letter S selected](screenshots/04-directory-alpha-filter.png)
 
@@ -154,10 +154,10 @@ The toolbar appears above the chart and contains the following controls (some ma
 | Control | Description |
 |---|---|
 | **Search box** | Search all people in the org. A live dropdown shows up to 8 matching people; click a result, or use **Arrow Up/Down** and **Enter**, to focus the chart on that person. In tree mode, matching cards are highlighted in the chart. |
-| **Expand All / Collapse All** | Available in tree modes only. Expand All loads and shows the entire organization. |
+| **Expand All / Collapse All** | Right end of the toolbar, next to the zoom controls. Available in tree modes only. Expand All loads and shows the entire organization. |
 | **Find Me** | Centers the org chart on your own profile. |
 | **View from person…** | Type a name to temporarily re-root the chart at any person. The chart reloads from that person downward. Click the × to return to the default root. |
-| **View** | Opens the layout picker to switch between Drill-Down, Top Down, and Left to Right. |
+| **View** | Opens the layout picker to switch between Top Down, Drill-Down, and Left to Right. |
 | **Stats bar** (chart icon) | Toggles a summary bar showing total people, members, guests, and departments. |
 | **Department filter** (tools icon) | Shows checkboxes to show only selected departments. A badge on the button shows how many filters are active. |
 | **User type filter** (funnel icon) | Toggles visibility of Regular members and Guest users. |
@@ -207,7 +207,6 @@ Click the **gear icon** in the header bar to open the Preferences panel. All set
 
 | Setting | Options | Description |
 |---|---|---|
-| **Alphabet Filter By** | First Name, Last Name | Which part of the name the A–Z bar filters on |
 | **Card Size** | Small, Medium, Large | Controls the size of employee cards |
 | **Font Size** | 75% – 175% | Scales all text in the web part. Useful for accessibility or high-density displays. |
 
@@ -258,7 +257,7 @@ Click the **Excel** icon button in the org chart toolbar to download the current
 
 ## 8. Admin Configuration
 
-Open the SharePoint property pane (**Edit** → click the web part → pencil icon on the side) to configure the web part for your site. These settings apply to everyone viewing the page, and most take effect immediately as you change them — no page reload required.
+Open the SharePoint property pane (**Edit** → click the web part → pencil icon on the side) to configure the web part for your site. These settings apply to everyone viewing the page, and most take effect immediately as you change them — no page reload required. **General** and **Visual Style** are open by default; every other group is collapsed until you expand it.
 
 > The property pane only exists inside SharePoint's edit mode, so it isn't included in this guide's screenshots — open the pencil icon on your own page to see it.
 
@@ -283,7 +282,7 @@ Open the SharePoint property pane (**Edit** → click the web part → pencil ic
 |---|---|---|
 | **Chart Theme** | Modern, Minimal, Corporate, Dark, Custom | Color scheme for employee cards and the org chart. See [Themes](#9-themes). |
 | **Default Font Size** | 75% – 175% | Starting text scale for all users. Users can override this in their own Preferences. |
-| **Default Org Chart Layout** | Drill-Down, Top Down, Left to Right | The layout shown when a user opens the chart for the first time. Their choice is remembered after that. |
+| **Default Org Chart Layout** | Top Down, Drill-Down, Left to Right | The layout shown when a user opens the chart for the first time. Their choice is remembered after that. |
 
 When **Chart Theme** is set to **Custom**, an accent-color picker appears with:
 - A color swatch, a hex text field, and separate R/G/B number fields — all stay in sync with each other.

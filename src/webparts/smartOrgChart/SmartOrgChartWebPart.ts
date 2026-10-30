@@ -111,7 +111,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
     // Visual style defaults
     if (p.theme         === undefined) p.theme         = 'modern';
     if (p.accentColor   === undefined) p.accentColor   = '#0078d4';
-    if (p.defaultLayout === undefined) p.defaultLayout = 'drill';
+    if (p.defaultLayout === undefined) p.defaultLayout = 'vertical';
     if (p.defaultZoom      === undefined) p.defaultZoom      = 0;
     if (p.defaultFontScale === undefined) p.defaultFontScale = 1;
     // Branding defaults
@@ -168,7 +168,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       orgChartLabel: this.properties.orgChartLabel || '',
       theme: this.properties.theme || 'modern',
       accentColor: this.properties.accentColor || '#0078d4',
-      defaultLayout: this.properties.defaultLayout || 'drill',
+      defaultLayout: this.properties.defaultLayout || 'vertical',
       defaultZoom: this.properties.defaultZoom ?? 0,
       defaultFontScale: this.properties.defaultFontScale || 1,
       enableFindMe: this.properties.enableFindMe !== false,
@@ -1196,32 +1196,23 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                     { key: 'directory', text: strings.Header_DirectoryLabel, iconProps: { officeFabricIconFontName: 'People' } },
                     { key: 'orgchart', text: strings.Header_OrgChartLabel, iconProps: { officeFabricIconFontName: 'Org' } }
                   ]
+                }),
+                PropertyPaneTextField('topLevelUser', {
+                  label: strings.PropertyPane_TopLevelUser_Label,
+                  placeholder: strings.PropertyPane_TopLevelUser_Placeholder,
+                  description: strings.PropertyPane_TopLevelUser_Description
+                }),
+                PropertyPaneChoiceGroup('dataSource', {
+                  label: strings.PropertyPane_DataSource_Label,
+                  options: [
+                    { key: 'auto', text: strings.PropertyPane_DataSource_Auto, iconProps: { officeFabricIconFontName: 'AutoEnhanceOn' } },
+                    { key: 'graph', text: strings.PropertyPane_DataSource_Graph, iconProps: { officeFabricIconFontName: 'AzureLogo' } },
+                    { key: 'search', text: strings.PropertyPane_DataSource_Search, iconProps: { officeFabricIconFontName: 'Search' } }
+                  ]
+                }),
+                PropertyPaneLabel('dataSource', {
+                  text: strings.PropertyPane_DataSource_Note
                 })
-              ]
-            },
-            {
-              groupName: strings.PropertyPane_Group_Branding,
-              groupFields: [
-                PropertyPaneTextField('companyName', {
-                  label: strings.PropertyPane_AppTitle_Label,
-                  placeholder: strings.PropertyPane_AppTitle_Placeholder,
-                  description: strings.PropertyPane_AppTitle_Description
-                }),
-                PropertyPaneTextField('logoUrl', {
-                  label: strings.PropertyPane_LogoUrl_Label,
-                  placeholder: strings.PropertyPane_LogoUrl_Placeholder,
-                  description: strings.PropertyPane_LogoUrl_Description
-                }),
-                PropertyPaneTextField('directoryLabel', {
-                  label: strings.PropertyPane_DirectoryLabel_Label,
-                  placeholder: strings.Header_DirectoryLabel,
-                  description: strings.PropertyPane_ViewLabel_Description
-                }),
-                PropertyPaneTextField('orgChartLabel', {
-                  label: strings.PropertyPane_OrgChartLabel_Label,
-                  placeholder: strings.Header_OrgChartLabel,
-                  description: strings.PropertyPane_ViewLabel_Description
-                }),
               ]
             },
             {
@@ -1250,6 +1241,25 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                     }
                   } as IPropertyPaneField<IPropertyPaneCustomFieldProps>)
                 ] : []),
+                PropertyPaneChoiceGroup('defaultLayout', {
+                  label: strings.PropertyPane_DefaultLayout_Label,
+                  options: [
+                    { key: 'vertical',   text: strings.PropertyPane_Layout_Vertical,   iconProps: { officeFabricIconFontName: 'Down' } },
+                    { key: 'drill',      text: strings.PropertyPane_Layout_Drill,      iconProps: { officeFabricIconFontName: 'Org' } },
+                    { key: 'horizontal', text: strings.PropertyPane_Layout_Horizontal, iconProps: { officeFabricIconFontName: 'Forward' } },
+                  ]
+                }),
+                ({
+                  type: PropertyPaneFieldType.Custom,
+                  targetProperty: 'defaultZoom',
+                  properties: {
+                    key: 'defaultZoomField',
+                    onRender: (elem: HTMLElement, _ctx: any, callback: ChangeCallback) => {
+                      this._renderZoomField(elem, callback);
+                    },
+                    onDispose: (elem: HTMLElement) => { this._disposeCustomField(elem); }
+                  }
+                } as IPropertyPaneField<IPropertyPaneCustomFieldProps>),
                 PropertyPaneDropdown('defaultFontScale', {
                   label: strings.PropertyPane_DefaultFontSize_Label,
                   options: [
@@ -1262,47 +1272,38 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                     { key: 1.75, text: strings.PropertyPane_FontSize_175 },
                   ],
                   selectedKey: this.properties.defaultFontScale || 1,
-                }),
-                PropertyPaneChoiceGroup('defaultLayout', {
-                  label: strings.PropertyPane_DefaultLayout_Label,
-                  options: [
-                    { key: 'drill',      text: strings.PropertyPane_Layout_Drill,      iconProps: { officeFabricIconFontName: 'Org' } },
-                    { key: 'vertical',   text: strings.PropertyPane_Layout_Vertical,   iconProps: { officeFabricIconFontName: 'Down' } },
-                    { key: 'horizontal', text: strings.PropertyPane_Layout_Horizontal, iconProps: { officeFabricIconFontName: 'Forward' } },
-                  ]
-                }),
-              ]
-            },
-            {
-              groupName: strings.PropertyPane_Group_DataSource,
-              groupFields: [
-                PropertyPaneChoiceGroup('dataSource', {
-                  label: strings.PropertyPane_DataSource_Label,
-                  options: [
-                    {
-                      key: 'auto',
-                      text: strings.PropertyPane_DataSource_Auto,
-                      iconProps: { officeFabricIconFontName: 'AutoEnhanceOn' }
-                    },
-                    {
-                      key: 'graph',
-                      text: strings.PropertyPane_DataSource_Graph,
-                      iconProps: { officeFabricIconFontName: 'AzureLogo' }
-                    },
-                    {
-                      key: 'search',
-                      text: strings.PropertyPane_DataSource_Search,
-                      iconProps: { officeFabricIconFontName: 'Search' }
-                    }
-                  ]
-                }),
-                PropertyPaneLabel('dataSource', {
-                  text: strings.PropertyPane_DataSource_Note
                 })
               ]
             },
             {
+              groupName: strings.PropertyPane_Group_Branding,
+              isCollapsed: true,
+              groupFields: [
+                PropertyPaneTextField('companyName', {
+                  label: strings.PropertyPane_AppTitle_Label,
+                  placeholder: strings.PropertyPane_AppTitle_Placeholder,
+                  description: strings.PropertyPane_AppTitle_Description
+                }),
+                PropertyPaneTextField('logoUrl', {
+                  label: strings.PropertyPane_LogoUrl_Label,
+                  placeholder: strings.PropertyPane_LogoUrl_Placeholder,
+                  description: strings.PropertyPane_LogoUrl_Description
+                }),
+                PropertyPaneTextField('directoryLabel', {
+                  label: strings.PropertyPane_DirectoryLabel_Label,
+                  placeholder: strings.Header_DirectoryLabel,
+                  description: strings.PropertyPane_ViewLabel_Description
+                }),
+                PropertyPaneTextField('orgChartLabel', {
+                  label: strings.PropertyPane_OrgChartLabel_Label,
+                  placeholder: strings.Header_OrgChartLabel,
+                  description: strings.PropertyPane_ViewLabel_Description
+                }),
+              ]
+            },
+            {
               groupName: strings.PropertyPane_Group_CustomAttributes,
+              isCollapsed: true,
               groupFields: [
                 PropertyPaneLabel('customAttributes', {
                   text: strings.PropertyPane_CustomAttributes_Note
@@ -1322,6 +1323,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
             },
             {
               groupName: strings.PropertyPane_Group_ExternalPeople,
+              isCollapsed: true,
               groupFields: [
                 PropertyPaneLabel('externalPeople', {
                   text: strings.PropertyPane_ExternalPeople_Note
@@ -1357,6 +1359,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
             },
             {
               groupName: strings.PropertyPane_Group_UserFilters,
+              isCollapsed: true,
               groupFields: [
                 PropertyPaneTextField('excludedAccounts', {
                   label: strings.PropertyPane_ExcludedAccounts_Label,
@@ -1397,12 +1400,8 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
             },
             {
               groupName: strings.PropertyPane_Group_OrgChart,
+              isCollapsed: true,
               groupFields: [
-                PropertyPaneTextField('topLevelUser', {
-                  label: strings.PropertyPane_TopLevelUser_Label,
-                  placeholder: strings.PropertyPane_TopLevelUser_Placeholder,
-                  description: strings.PropertyPane_TopLevelUser_Description
-                }),
                 PropertyPaneSlider('levelsBelow', {
                   label: strings.PropertyPane_LevelsBelow_Label,
                   min: 1,
@@ -1415,22 +1414,12 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                   label: strings.PropertyPane_DottedLine_Label,
                   placeholder: strings.PropertyPane_DottedLine_Placeholder,
                   description: strings.PropertyPane_DottedLine_Description
-                }),
-                ({
-                  type: PropertyPaneFieldType.Custom,
-                  targetProperty: 'defaultZoom',
-                  properties: {
-                    key: 'defaultZoomField',
-                    onRender: (elem: HTMLElement, _ctx: any, callback: ChangeCallback) => {
-                      this._renderZoomField(elem, callback);
-                    },
-                    onDispose: (elem: HTMLElement) => { this._disposeCustomField(elem); }
-                  }
-                } as IPropertyPaneField<IPropertyPaneCustomFieldProps>)
+                })
               ]
             },
             {
               groupName: strings.PropertyPane_Group_OrgChartFeatures,
+              isCollapsed: true,
               groupFields: [
                 PropertyPaneLabel('enableFindMe', {
                   text: strings.PropertyPane_FeatureToggles_Note
@@ -1464,6 +1453,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
             },
             {
               groupName: strings.PropertyPane_Group_Directory,
+              isCollapsed: true,
               groupFields: [
                 ({
                   type: PropertyPaneFieldType.Custom,
@@ -1483,6 +1473,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
             },
             {
               groupName: strings.PropertyPane_Group_Demo,
+              isCollapsed: true,
               groupFields: [
                 PropertyPaneToggle('useDemoData', {
                   label: strings.PropertyPane_UseDemoData_Label,

@@ -157,8 +157,8 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
       showSearchResults: false, personCardManagerChain: [],
       personCardDottedManager: null, personCardDottedReports: [],
       chartLayout: props.enableLayoutToggle
-        ? (stored.chartLayout ?? (props.defaultLayout || 'drill'))
-        : (props.defaultLayout || 'drill'),
+        ? (stored.chartLayout ?? (props.defaultLayout || 'vertical'))
+        : (props.defaultLayout || 'vertical'),
       findMeError: '',
       filterDepartments: props.enableDeptFilter ? new Set(stored.filterDepartments ?? []) : new Set(),
       showDeptFilter: false,
@@ -222,10 +222,10 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
     // a feature off also resets its persisted state — otherwise users could
     // be stuck in a filter or layout they no longer have a control for.
     if (prev.defaultLayout !== this.props.defaultLayout) {
-      this._setLayout(this.props.defaultLayout || 'drill');
+      this._setLayout(this.props.defaultLayout || 'vertical');
     }
     if (prev.enableLayoutToggle && !this.props.enableLayoutToggle) {
-      this._setLayout(this.props.defaultLayout || 'drill');
+      this._setLayout(this.props.defaultLayout || 'vertical');
     }
     if (prev.enableUserFilter && !this.props.enableUserFilter) {
       this.setState({ filterMembers: true, filterGuests: true, filterDisabled: true });
@@ -412,7 +412,10 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
     const key = [rootNode, filterMembers, filterGuests, filterDisabled, filterDepartments];
     if (!sameKey(key, this._visKey)) {
       this._visKey = key;
-      this._visibleIds = computeVisibleIds(rootNode, this._getIsVisible());
+      const ids = computeVisibleIds(rootNode, this._getIsVisible());
+      // Filters that match nobody must not leave a blank chart; the root card always stays
+      if (!ids.has(rootNode.user.id)) ids.add(rootNode.user.id);
+      this._visibleIds = ids;
     }
     return this._visibleIds;
   }
@@ -855,6 +858,8 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
 
   private _handleCollapseAll = (): void => {
     this._mutateTree(collapseAll);
+    // The tree just shrank to its top card; a panned or zoomed camera would leave it off-screen
+    window.setTimeout(() => { if (this._mounted) this._canvas.current?.reset(); }, 0);
   }
 
   // Expand All: expand already-loaded nodes for immediate feedback, then

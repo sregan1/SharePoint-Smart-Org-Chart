@@ -20,7 +20,16 @@ Place screenshot PNG files here. The user guide references the following files:
 | `14-property-pane.png` | SharePoint property pane open (requires Edit mode) |
 | `15-themes.png` | Side-by-side or sequential screenshots of all four themes |
 
-## How to capture
+## Automated capture (preferred)
+
+Every screenshot except the property pane is generated from the real web part running on demo data:
+
+```
+npm run demo:screenshots              # regenerate everything
+npm run demo:screenshots -- 04 13     # regenerate only files starting with 04 or 13
+```
+
+## Manual capture
 
 1. Open the web part in SharePoint (production or the SharePoint workbench with demo data enabled).
 2. Use the Windows Snipping Tool (`Win + Shift + S`), browser DevTools device emulation, or any screenshot utility.

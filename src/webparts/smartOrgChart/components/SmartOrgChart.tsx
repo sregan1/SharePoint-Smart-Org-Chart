@@ -410,6 +410,17 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
   }
 
   private _saveSettings = (settings: IUserSettings): void => {
+    this._persistSettings(settings);
+    this.setState({ userSettings: settings, isSettingsOpen: false });
+  }
+
+  private _setAlphabetField = (alphabetFilterField: IUserSettings['alphabetFilterField']): void => {
+    const settings = { ...this.state.userSettings, alphabetFilterField };
+    this._persistSettings(settings);
+    this.setState({ userSettings: settings });
+  }
+
+  private _persistSettings = (settings: IUserSettings): void => {
     // Only persist the font size when the user chose something other than the
     // admin default, so later changes to that default still reach them
     const overridden = (settings.fontScale || 1) !== (this.props.defaultFontScale || 1);
@@ -417,7 +428,6 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
     const toStore: { [key: string]: unknown } = { ...settings, [FONT_OVERRIDE_FLAG]: overridden };
     if (!overridden) delete toStore.fontScale;
     lsSet(LS_KEY, this._instanceId, JSON.stringify(toStore));
-    this.setState({ userSettings: settings, isSettingsOpen: false });
   }
 
   public render(): React.ReactElement<ISmartOrgChartProps> {
@@ -503,6 +513,7 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
               graphService={graphService}
               instanceId={this._instanceId}
               alphabetFilterField={userSettings.alphabetFilterField}
+              onAlphabetFieldChange={this._setAlphabetField}
               cardSize={userSettings.cardSize}
               showEmail={userSettings.showEmail}
               showPhone={userSettings.showPhone}
@@ -531,7 +542,7 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
               customAttributes={this.props.customAttributes || []}
               currentUserEmail={this.props.context?.pageContext?.user?.email || ''}
               compactCards={userSettings.compactCards}
-              defaultLayout={defaultLayout || 'drill'}
+              defaultLayout={defaultLayout || 'vertical'}
               enableFindMe={this.props.enableFindMe !== false}
               enableLayoutToggle={this.props.enableLayoutToggle !== false}
               enableStats={this.props.enableStats !== false}

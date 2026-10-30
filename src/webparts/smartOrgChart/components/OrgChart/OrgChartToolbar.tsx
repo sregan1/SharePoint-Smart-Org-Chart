@@ -173,18 +173,6 @@ export const OrgChartToolbar: React.FC<IOrgChartToolbarProps> = (p) => {
         )}
       </div>
 
-      {/* Expand/Collapse — only in full-tree mode */}
-      {!isDrillMode && (
-        <div className={styles.chartActions}>
-          <button className={styles.chartActionBtn} onClick={p.onExpandAll} disabled={p.isExpandingAll}>
-            <Icon iconName="ExploreContent" /> {strings.Chart_ExpandAll}
-          </button>
-          <button className={styles.chartActionBtn} onClick={p.onCollapseAll}>
-            <Icon iconName="CollapseContent" /> {strings.Chart_CollapseAll}
-          </button>
-        </div>
-      )}
-
       {/* Inline progress for re-rooting / Expand All (the chart stays on screen) */}
       {isBusy && (
         <span className={styles.refocusIndicator}>
@@ -393,8 +381,20 @@ export const OrgChartToolbar: React.FC<IOrgChartToolbarProps> = (p) => {
         )}
       </div>
 
-      {/* Zoom — only in full-tree mode */}
+      {/* Expand/Collapse and zoom — tree-only controls, grouped at the right end so the
+          buttons to their left stay put when switching layouts */}
       {!isDrillMode && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
+        <div className={styles.chartActions}>
+          <button className={styles.chartActionBtn} onClick={p.onExpandAll} disabled={p.isExpandingAll}
+            title={strings.Chart_ExpandAll} aria-label={strings.Chart_ExpandAll}>
+            <Icon iconName="ExploreContent" /><span className={styles.chartActionLabel}>{strings.Chart_ExpandAll}</span>
+          </button>
+          <button className={styles.chartActionBtn} onClick={p.onCollapseAll}
+            title={strings.Chart_CollapseAll} aria-label={strings.Chart_CollapseAll}>
+            <Icon iconName="CollapseContent" /><span className={styles.chartActionLabel}>{strings.Chart_CollapseAll}</span>
+          </button>
+        </div>
         <div className={styles.zoomControls}>
           <button className={styles.zoomBtn} onClick={p.onZoomOut} title={strings.Chart_ZoomOutTitle} aria-label={strings.Chart_ZoomOutTitle} disabled={p.zoomLevel <= MIN_ZOOM}>
             <Icon iconName="Remove" />
@@ -415,6 +415,7 @@ export const OrgChartToolbar: React.FC<IOrgChartToolbarProps> = (p) => {
           <button className={styles.zoomBtn} onClick={p.onZoomFit} title={strings.Chart_ZoomFit} aria-label={strings.Chart_ZoomFit}>
             <Icon iconName="ZoomToFit" />
           </button>
+        </div>
         </div>
       )}
     </div>

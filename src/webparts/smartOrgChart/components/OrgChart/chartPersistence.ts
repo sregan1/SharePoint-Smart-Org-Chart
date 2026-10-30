@@ -2,7 +2,7 @@
 
 export type ChartLayout = 'drill' | 'vertical' | 'horizontal';
 
-export const CHART_LAYOUTS: ChartLayout[] = ['drill', 'vertical', 'horizontal'];
+export const CHART_LAYOUTS: ChartLayout[] = ['vertical', 'drill', 'horizontal'];
 
 export function isChartLayout(v: unknown): v is ChartLayout {
   return typeof v === 'string' && CHART_LAYOUTS.indexOf(v as ChartLayout) !== -1;

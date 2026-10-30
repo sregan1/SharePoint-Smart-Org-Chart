@@ -4,6 +4,18 @@ All notable changes to Smart Org Chart are documented here.
 
 ---
 
+## [1.5.1] — 2026-10-30
+
+### Changed
+- **Simpler property pane** — only the essentials are open when you first edit the web part: **General** (Default View, Top-Level User, Data Source) and **Visual Style** (theme, layout, default zoom, font size). Branding, Custom Attributes, External People, User Filters, Org Chart, Org Chart Features, Directory, and Demo are collapsed until you open them. Top-Level User moved up from Org Chart, Data Source from its own group into General, and Default Zoom into Visual Style. No saved settings are affected.
+- **First / Last name switch moved next to the A–Z bar** — the Directory's alphabet filter now has a small First Name / Last Name button at the right end of the bar instead of a dropdown in the ⚙ preferences panel. Last Name also sorts the list by last name, so the switch is visible even with All selected. Your previous choice is kept.
+- **Top Down is now the default org chart layout** — the layout picker and property pane list Top Down, Drill-Down, then Left to Right, and new web parts open in Top Down. Existing pages keep the layout they already saved.
+- **Top Down no longer opens blank** — a fixed default zoom now opens on the top-level card instead of the middle of a large tree, the chart falls back to its automatic view if a saved position leaves no cards in view, filters that match nobody still show the top-level card, and **Collapse All** now re-centers on the top-level card instead of leaving it off-screen.
+- **Steadier org chart toolbar** — switching between Top Down and Drill-Down no longer shifts the buttons beside the layout picker; Expand All and Collapse All now sit at the right end of the toolbar, next to the zoom controls, and only appear in the tree layouts. In a narrower web part they show just their icons (names stay in the tooltips) so the toolbar fits on one row.
+- **Publisher details** — the package's developer information now reads Vivity, Inc. and links to the Smart Org Chart product page, privacy policy, and terms of use on sharepointsmartsolutions.com, so they show in the SharePoint app catalog. The LICENSE copyright line and README now credit Vivity, Inc., and the README gains About and Disclaimer sections. The MIT license is unchanged.
+
+---
+
 ## [1.5.0] — 2026-10-21
 
 ### Added

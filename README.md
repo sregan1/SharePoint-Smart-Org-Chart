@@ -19,7 +19,7 @@ A SharePoint Framework web part that gives any SharePoint Online page a searchab
 | **Card grid** | Responsive grid showing photo, name, job title, department, office, email, and phone |
 | **List view** | Compact single-row list alternative to the card grid |
 | **Real-time search** | Filters by name, title, email, or department as you type |
-| **A–Z filter** | Alphabet bar, switchable between first name or last name |
+| **A–Z filter** | Alphabet bar with a First Name / Last Name switch at its right end; Last Name also sorts the list by last name; your choice is remembered |
 | **Department & office filters** | Dropdown filters appear automatically whenever more than one distinct value exists |
 | **Pagination** | Configurable cards-per-page (10–200) |
 | **Export to CSV** | Downloads the current filtered list as an Excel-compatible CSV file |
@@ -28,7 +28,7 @@ A SharePoint Framework web part that gives any SharePoint Online page a searchab
 
 | Feature | Detail |
 |---|---|
-| **Three layouts** | Drill-Down, Top Down, and Left to Right |
+| **Three layouts** | Top Down, Drill-Down, and Left to Right |
 | **Lazy expand** | Branches fetched from Graph on demand when expanded |
 | **Expand All** | Loads and expands the full organization from Microsoft Graph in one click |
 | **Total & direct headcount** | Every card shows direct reports and, when larger, the total headcount below that person at every level |
@@ -171,7 +171,7 @@ npm run test:external-csv     # CSV reader: parsing, delimiters, encodings, URLs
 
 ## Configuration
 
-All settings below are configured in the web part property pane (edit the page → click the web part → pencil icon). They apply to everyone viewing that page, and most take effect immediately — no page reload required.
+All settings below are configured in the web part property pane (edit the page → click the web part → pencil icon). They apply to everyone viewing that page, and most take effect immediately — no page reload required. **General** and **Visual Style** are open by default; every other group is collapsed until you expand it. Group headings in the sections below may not match the pane exactly — Top-Level User and Data Source are in **General**, and Default Zoom is in **Visual Style**.
 
 ### General
 
@@ -194,7 +194,7 @@ All settings below are configured in the web part property pane (edit the page �
 |---|---|---|
 | **Chart Theme** | Modern | Modern, Minimal, Corporate, Dark, or Custom (pick your own accent color via a color picker, with a live contrast check) |
 | **Default Font Size** | 100% | Starting text scale for all users (75%–175%); users can override in preferences |
-| **Default Org Chart Layout** | Drill-Down | Drill-Down, Top Down, or Left to Right |
+| **Default Org Chart Layout** | Top Down | Top Down, Drill-Down, or Left to Right |
 
 ### Data Source
 
@@ -282,7 +282,6 @@ Each user can personalise their own experience. Settings are saved to `localStor
 
 | Setting | Default | Description |
 |---|---|---|
-| **Alphabet Filter By** | First Name | Whether the A–Z bar filters on first name or last name |
 | **Card Size** | Medium | Small, Medium, or Large |
 | **Font Size** | 100% | Personal text scale override (75%–175%) |
 | **Show email** | On | Email address on directory and org chart cards |
@@ -417,6 +416,21 @@ Pull requests are welcome. For major changes, please open an issue first to disc
 
 ---
 
+## About
+
+Originally created in May 2026 by Sean Regan.
+
+Copyright (c) 2026 Vivity, Inc.
+
+Part of SharePoint Smart Solutions, a software product brand of Vivity, Inc.
+
+## Disclaimer
+
+This software is provided "as is", without warranty of any kind, under the terms of the MIT License. To the extent
+permitted by law, Vivity, Inc. and the authors are not liable for any loss or damage arising from its use. Review
+results and any changes before you rely on them. This project is not affiliated with or endorsed by Microsoft.
+SharePoint and Microsoft 365 are trademarks of Microsoft Corporation.
+
 ## License
 
-[MIT](LICENSE) © 2026 Sean Regan
+[MIT](LICENSE) © 2026 Vivity, Inc.
