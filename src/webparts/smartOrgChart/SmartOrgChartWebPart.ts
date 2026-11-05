@@ -197,6 +197,9 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
   // The chart reports how external people resolved (CSV file problems, unmatched managers);
   // re-render the pane's fields so they show it.
   private _onExternalPeopleStatus = (report: IExternalPeopleReport): void => {
+    // Refreshing the pane re-collapses every accordion group, so only do it
+    // when the status actually changed (the chart reports after every render).
+    if (JSON.stringify(report) === JSON.stringify(this._externalReport)) return;
     this._externalReport = report;
     if (this.context.propertyPane.isPropertyPaneOpen()) this.context.propertyPane.refresh();
   };
@@ -1186,6 +1189,9 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       pages: [
         {
           header: { description: strings.PropertyPane_HeaderDescription },
+          // isCollapsed only gets a working expand/collapse chevron in accordion mode;
+          // without it the collapsed groups show as bare headings that can't be opened.
+          displayGroupsAsAccordion: true,
           groups: [
             {
               groupName: strings.PropertyPane_Group_General,
@@ -1210,7 +1216,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                     { key: 'search', text: strings.PropertyPane_DataSource_Search, iconProps: { officeFabricIconFontName: 'Search' } }
                   ]
                 }),
-                PropertyPaneLabel('dataSource', {
+                PropertyPaneLabel('dataSourceNote', {
                   text: strings.PropertyPane_DataSource_Note
                 })
               ]

@@ -4,6 +4,15 @@ All notable changes to Smart Org Chart are documented here.
 
 ---
 
+## [1.5.2] — 2026-11-05
+
+### Fixed
+- **Collapsed property pane groups could not be opened** — in 1.5.1, Branding, Custom Attributes, External People, User Filters, Org Chart, Org Chart Features, Directory, and Demo showed as plain headings with no way to expand them. The pane now uses accordion groups, so each one has an expand arrow.
+- **Property pane groups no longer snap shut on their own** — the pane was being rebuilt every time the chart re-rendered, which re-collapsed any group you had opened. It now refreshes only when the External People status actually changes.
+- **Data Source note no longer shares a field name with the Data Source picker** — an internal duplicate that could confuse the pane's re-rendering.
+
+---
+
 ## [1.5.1] — 2026-10-30
 
 ### Changed

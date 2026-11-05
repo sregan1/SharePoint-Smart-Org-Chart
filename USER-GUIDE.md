@@ -1,5 +1,5 @@
 # Smart Org Chart — User Guide
-**Version 1.5.1**
+**Version 1.5.2**
 
 Smart Org Chart is a SharePoint web part that gives your organization two complementary views of its people data: a searchable **Employee Directory** and an interactive **Org Chart**, both powered by Microsoft Graph.
 
