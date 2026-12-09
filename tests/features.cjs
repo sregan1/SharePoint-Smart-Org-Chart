@@ -149,10 +149,14 @@ async function pickMulti(page, ariaLabel, optionTexts) {
     console.log('PASS chart: configured field shown on cards');
 
     const before = (await downloads()).length;
-    await page.click('button[aria-label="Download chart as SVG image"]');
+    await page.evaluate(() => document.querySelector('button[aria-label="Download or print"]').click());
+    await page.waitForSelector('[role="menuitem"]');
+    await page.evaluate(() => document.querySelector('[role="menuitem"][title="Download chart as SVG image"]').click());
     const svg = await waitForDownload(before + 1, 'SVG');
     assert(svg.type.startsWith('image/svg+xml') && /^<svg /.test(svg.text) && svg.text.includes('Alexandra Chen'), 'SVG export content');
-    await page.click('button[aria-label="Download chart as PNG image"]');
+    await page.evaluate(() => document.querySelector('button[aria-label="Download or print"]').click());
+    await page.waitForSelector('[role="menuitem"]');
+    await page.evaluate(() => document.querySelector('[role="menuitem"][title="Download chart as PNG image"]').click());
     // The export first makes an intermediate SVG blob to load into an <img>; the PNG is the image/png one
     await page.waitForFunction(() => window.__downloads.some(d => d.type === 'image/png'), { timeout: 15000 })
       .catch(() => { throw new Error('No download for PNG'); });

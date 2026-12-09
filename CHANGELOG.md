@@ -7,6 +7,8 @@ All notable changes to Smart Org Chart are documented here.
 ## [1.6.0] — 2026-12-08
 
 ### Added
+- **One Download menu in the org chart toolbar** — the separate PDF, CSV, PNG and SVG buttons are now a single Download button that opens a menu of formats (keyboard accessible; Escape closes it). Formats an admin has hidden don't appear, and the button disappears when none are left.
+- **Downloads group in the web part properties** — three toggles let you hide the PDF, CSV/Excel and image (PNG/SVG) download buttons in the Directory and org chart. All are on by default, so existing pages are unchanged.
 - **Clearer settings** — the property pane now opens on General and Additional Card Fields, with a start-here hint; card-field options are labeled "Show on profile card (Org Chart)" and "Show on tree cards (max 3)" (the 4th is disabled with a reason), each field shows a one-line "Shown on: ..." summary, and long lists open collapsed. Readers can switch individual configured fields off, and reset all preferences, in the Preferences panel.
 - **Test harness** — ten suites (`npm test`, parallel, one demo build) cover the Directory, Org Chart, property pane editor, web part host, services, CSV reader and all 30 locale files.
 - **Configurable, orderable card fields** — the Custom Attributes list now has a field picker (built-in fields, Entra ID attributes, extension attributes) and ▲/▼ buttons to set the order. New built-in fields: manager, mobile, business phone, department, office, email, username, and direct report count. They work with every data source, appear on Directory cards and list columns, and the Directory search and Excel/CSV export include them. Up to 20 fields.
@@ -23,10 +25,13 @@ All notable changes to Smart Org Chart are documented here.
 - **Property pane validation** for the logo URL and the dotted-line attribute.
 - **CI build** on pull requests, and the release workflow now fails if the tag doesn't match `package.json` and `package-solution.json`.
 
+- **Standard fields in the field list** — email, phone, department and office can now be added to the Additional Card Fields list, so they can be reordered, relabeled or hidden like any other field. A listed standard field is shown from the list only (no duplicate) on the Directory cards, list columns, Excel export and profile card; readers get that field's own switch in Preferences, and the fixed Email and Phone toggles are hidden while the fields are listed. **+ Add standard fields** adds the ones not yet listed above your other fields, and **Restore standard order** moves them back to the top in the Directory card's original order. Pages whose list has none of these fields look exactly as before.
+- **Separate order for the profile card** — **Order the profile card separately** (under the field list) gives the org chart's pop-up profile card its own field order, with ▲ / ▼ buttons. Off by default; unticking it returns the card to the main order. Property pane text now explains that the profile card is the pop-up opened by clicking a person.
 - **Reader preferences for card fields** — the Preferences panel has a switch for each configured field and a **Reset to Defaults** button.
 - **Top-Level User saved from the setup form** — when an editor picks the root in the org chart's first-run form, it is stored in the web part settings (edit mode only). Turning on Use Demo Data, or loading a part that already has it on, fills in the sample CEO when the field is empty.
 
 ### Changed
+- A standard field (email, phone, department, office) that is in the field list now follows that entry's checkboxes. If an existing page listed one with **Show in Directory** unticked, the fixed version used to appear on the Directory cards anyway; it is now hidden there. The profile card likewise shows listed email, phones and office only according to their **Show on profile card** box.
 - The Directory search now also matches office, phone numbers, username, and the values of the configured fields; the org chart search matches office and phone.
 - The Org Chart profile card shows built-in fields it doesn't already display, and follows the configured order.
 - The cached directory is now kept per signed-in user and per data source, so people sharing a browser profile never see each other's data, and Search data is not reused after Graph consent is granted.

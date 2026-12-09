@@ -86,6 +86,40 @@
   &:hover { background: #eef4ff; border-color: $ms-color-themePrimary; color: $ms-color-themePrimary; }
 }
 
+.downloadWrap { position: relative; display: inline-flex; }
+
+.downloadMenu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 60;
+  min-width: 230px;
+  padding: 4px;
+  background: #ffffff;
+  border: 1px solid #e0e8f0;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  display: flex;
+  flex-direction: column;
+}
+
+.downloadItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #323130;
+  text-align: left;
+  white-space: nowrap;
+
+  &:hover, &:focus-visible { background: #eef4ff; color: $ms-color-themePrimary; }
+}
+
 .iconToolBtnActive {
   background: #eef4ff !important;
   border-color: $ms-color-themePrimary !important;
@@ -495,6 +529,8 @@
       background: #2d3050; border-color: #4a4d6c; color: #c0c8e0;
       &:hover { background: #3a3d5c; color: #e0e8ff; border-color: #6070a0; }
     }
+    .downloadMenu { background: #2d3050; border-color: #4a4d6c; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+    .downloadItem { color: #c0c8e0; &:hover, &:focus-visible { background: #3a3d5c; color: #e0e8ff; } }
     .iconToolBtnActive { background: #3a4570 !important; border-color: #6080c0 !important; color: #a0c0ff !important; }
     .zoomControls { background: #2d3050; border-color: #4a4d6c; }
     .zoomBtn { color: #c0c8e0; &:hover:not(:disabled) { background: #3a3d5c; color: #e0e8ff; } }
@@ -1732,6 +1768,7 @@
   .chartActionBtn:hover,
   .iconToolBtn:hover { background: $accentSoft; border-color: $accent; color: $accentText; }
   .iconToolBtnActive { background: $accentSoft !important; border-color: $accent !important; color: $accentText !important; }
+  .downloadItem:hover, .downloadItem:focus-visible { background: $accentSoft; color: $accentText; }
   .filterCheckbox { accent-color: $accent; }
   .filterItem:hover { background: $accentSoft; }
   .zoomBtn:hover:not(:disabled) { background: $accentSoft; color: $accentText; }

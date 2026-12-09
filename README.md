@@ -42,9 +42,9 @@ A SharePoint Framework web part that gives any SharePoint Online page a searchab
 | **User type filter** | Show or hide members and guest users independently |
 | **Statistics panel** | Headcount, members, guests, and departments overlaid on the chart |
 | **Map-like navigation** | Drag to pan and mouse-wheel zoom around the pointer on the tree layouts; zoom 1%–150% (type any percentage), **Fit entire chart**. Opens fitted, or — for a large organization — at a readable 60% looking at the root instead of an unreadable overview; each layout remembers where you left it. On touch devices, **Explore chart** mode adds one-finger pan and pinch zoom without trapping page scrolling. Cards render once, so large organizations stay responsive |
-| **Export to PDF** | PDF button in the toolbar opens the print dialog for the chart (choose **Save as PDF**); allow pop-ups for the site if nothing opens |
+| **Export to PDF** | Choose **Download as PDF** from the toolbar's Download menu to open the print dialog for the chart (choose **Save as PDF**); allow pop-ups for the site if nothing opens |
 | **Export to CSV** | CSV button in the toolbar downloads the currently visible chart data |
-| **Export to PNG / SVG** | Image buttons in the toolbar download the visible tree as a picture (initials instead of photos; very large charts are scaled down for PNG) |
+| **Export to PNG / SVG** | Choose PNG or SVG from the toolbar's Download menu to download the visible tree as a picture (initials instead of photos; very large charts are scaled down for PNG) |
 | **Minimap** | When the chart is larger than the view, a small overview appears in the corner — click or drag it to move around |
 | **Fields on cards** | Fields marked **Show on chart cards** appear as extra lines on each card (first three) |
 
@@ -55,7 +55,7 @@ A SharePoint Framework web part that gives any SharePoint Online page a searchab
 | **Profile photos** | Loaded from Microsoft Graph with base64 caching; initials avatar as fallback |
 | **Presence badges** | Live availability from Microsoft Teams, refreshed every 60 seconds |
 | **Person profile card** | Full card with manager chain, dotted-line relationships, custom attributes, headcount, and action buttons (Chat, Email, Focus) |
-| **Additional Card Fields** | Admin-configured fields — built-in (manager, mobile, …) or Entra ID (Employee ID, Cost Center, etc.) — up to 20, orderable; choose per field whether it shows on Directory cards/columns, the profile card, org chart tree cards (up to 3), and as a Directory filter |
+| **Additional Card Fields** | Admin-configured fields — built-in (manager, mobile, …) or Entra ID (Employee ID, Cost Center, etc.) — up to 20, orderable; choose per field whether it shows on Directory cards/columns, the profile card, org chart tree cards (up to 3), and as a Directory filter; standard fields (email, phone, department, office) can be added to the list to reorder them, and the profile card can have its own order |
 | **External People** | Contractors, partners, and vacancies who are not in Microsoft 365, added inline or read from a CSV file, placed under their manager (directory user or another external person) |
 
 ### Admin & Personalization
@@ -233,7 +233,7 @@ The built-in fields work with every data source and need no extra fetching:
 | Username | The user principal name |
 | Direct reports | Number of direct reports (hidden when 0) |
 
-Built-in fields appear on Directory cards and list columns. On the Org Chart profile card, the built-ins that card already shows in its own layout (email, phones, office, department, direct reports, and the manager when a "Reports to" chain is shown) are not repeated; the rest (for example Username) follow the "Show in Org Chart" toggle. The Directory search also matches the values of the configured fields. Fields that the Directory already offers as toggles (Department, Office, Email, Phone) can still be added here when you want them at a specific position.
+Built-in fields appear on Directory cards and list columns. The standard fields (Department, Office, Email, business and mobile phone) otherwise have a fixed spot; **+ Add standard fields** puts them in this list so they can be reordered, relabeled or hidden, and a standard field that is listed is shown only from the list (no duplicate). **Restore standard order** puts them back above your other fields in their original order. On the Org Chart profile card (the pop-up that opens when you click a person), listed email, phones and office follow the list; the department badge, the headcount line, and the manager when a "Reports to" chain is shown are never repeated; other built-ins (for example Username) follow the "Show on profile card" toggle. **Order the profile card separately** gives that card its own field order. The Directory search also matches the values of the configured fields.
 
 ### External People
 
@@ -289,6 +289,16 @@ Show or hide individual toolbar controls. All are visible by default.
 | **Org stats bar** | On |
 | **Department filter** | On |
 | **User type filter** | On |
+
+### Downloads
+
+Show or hide the download buttons readers see. All are visible by default.
+
+| Setting | Default | Description |
+|---|---|---|
+| **PDF download** | On | Org chart PDF choice (already unavailable inside Microsoft Teams) |
+| **CSV / Excel download** | On | The Directory's download button and the org chart's CSV button |
+| **Image download** | On | Org chart PNG and SVG choices |
 
 ### Directory
 

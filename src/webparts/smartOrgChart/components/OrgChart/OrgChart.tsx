@@ -1474,9 +1474,9 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
           onToggleUserFilterPanel={this._toggleUserFilterPanel}
           onToggleUserFilter={this._toggleUserFilter}
           onExportPdf={this.props.allowPdfExport === false ? undefined : this._exportPdfClick}
-          onExportCsv={this._exportCsv}
-          onExportPng={this._exportPng}
-          onExportSvg={this._exportSvg}
+          onExportCsv={this.props.allowCsvExport === false ? undefined : this._exportCsv}
+          onExportPng={this.props.allowImageExport === false ? undefined : this._exportPng}
+          onExportSvg={this.props.allowImageExport === false ? undefined : this._exportSvg}
           rootPickerRef={this._rootPickerRef}
           runtimeRootUser={runtimeRootUser}
           rootPickerQuery={rootPickerQuery}
@@ -1628,6 +1628,8 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
             directReportCount={this.props.graphService?.getDirectReportCount(selectedUser.id) ?? 0}
             totalReportCount={this.props.graphService?.getTotalReportCount(selectedUser.id) ?? 0}
             customAttributes={this.props.customAttributes}
+            listedFields={this.props.listedFields}
+            fieldOrder={this.props.profileFieldOrder}
             onClose={this._closePersonCard}
             onFocus={this._handleFocusFromCard}
           />

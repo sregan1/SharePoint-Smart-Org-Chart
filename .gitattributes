@@ -1,0 +1,2 @@
+# Keep line endings as LF in the repo and in every checkout, whatever core.autocrlf is set to
+* text=auto eol=lf

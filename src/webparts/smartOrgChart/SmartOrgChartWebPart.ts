@@ -14,7 +14,6 @@ import {
   PropertyPaneSlider,
   PropertyPaneToggle,
   PropertyPaneChoiceGroup,
-  PropertyPaneLabel
 } from '@microsoft/sp-property-pane';
 
 import { SmartOrgChart } from './components/SmartOrgChart';
@@ -24,7 +23,7 @@ import { BUILTIN_CARD_FIELDS, CUSTOM_ATTRIBUTE_ALLOWED_FIELDS, ICustomAttributeC
 import { IExternalPeopleReport, CSV_PERSON_ID_PREFIX } from '../../services/ExternalPeopleCsvService';
 import { DEFAULT_ACCENT, normalizeHex, hexToRgb, rgbToHex, contrastRatio, getContrastText, ensureReadable } from './components/colorUtils';
 import { formatString } from './components/localeUtils';
-import { MAX_CHART_CARD_FIELDS } from './components/cardFields';
+import { MAX_CHART_CARD_FIELDS, PROFILE_CARD_BUILTIN_FIELDS, applyFieldOrder, enabledCardFields } from './components/cardFields';
 import * as strings from 'SmartOrgChartWebPartStrings';
 
 type ChangeCallback = ((targetProperty?: string, newValue?: any) => void) | undefined;
@@ -68,6 +67,10 @@ export interface ISmartOrgChartWebPartProps {
   defaultLayout: 'drill' | 'vertical' | 'horizontal';
   // Feature flags
   enableFindMe: boolean;
+  // Download buttons (PDF / CSV / image)
+  allowPdfDownload: boolean;
+  allowCsvDownload: boolean;
+  allowImageDownload: boolean;
   enableLayoutToggle: boolean;
   enableStats: boolean;
   enableDeptFilter: boolean;
@@ -80,6 +83,9 @@ export interface ISmartOrgChartWebPartProps {
   // Admin-configured Entra ID attributes to surface in the Directory / Org Chart.
   // Graph only — SharePoint Search has no generic way to read them.
   customAttributes: ICustomAttributeConfig[];
+  // Optional separate order (customAttributes ids) for the profile card. Absent or empty:
+  // the card follows the order of customAttributes.
+  profileFieldOrder?: string[];
   // People who are not in the Microsoft 365 directory (contractors, partners, vacancies):
   // added inline here and/or read from a CSV file in a document library on the site
   externalPeople: IExternalPersonConfig[];
@@ -114,6 +120,9 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
     const p = this.properties;
     // Feature flag defaults
     if (p.enableFindMe       === undefined) p.enableFindMe       = true;
+    if (p.allowPdfDownload   === undefined) p.allowPdfDownload   = true;
+    if (p.allowCsvDownload   === undefined) p.allowCsvDownload   = true;
+    if (p.allowImageDownload === undefined) p.allowImageDownload = true;
     if (p.enableLayoutToggle === undefined) p.enableLayoutToggle = true;
     if (p.enableStats        === undefined) p.enableStats        = true;
     if (p.enableDeptFilter   === undefined) p.enableDeptFilter   = true;
@@ -199,6 +208,9 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       defaultZoom: this.properties.defaultZoom ?? 0,
       defaultFontScale: this.properties.defaultFontScale || 1,
       enableFindMe: this.properties.enableFindMe !== false,
+      allowPdfDownload: this.properties.allowPdfDownload !== false,
+      allowCsvDownload: this.properties.allowCsvDownload !== false,
+      allowImageDownload: this.properties.allowImageDownload !== false,
       enableLayoutToggle: this.properties.enableLayoutToggle !== false,
       enableStats: this.properties.enableStats !== false,
       enableDeptFilter: this.properties.enableDeptFilter !== false,
@@ -206,6 +218,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       dataSource: this.properties.dataSource || 'auto',
       dottedLineAttribute: this.properties.dottedLineAttribute || '',
       customAttributes: this.properties.customAttributes || [],
+      profileFieldOrder: Array.isArray(this.properties.profileFieldOrder) ? this.properties.profileFieldOrder : undefined,
       externalPeople: this.properties.externalPeople || [],
       externalPeopleCsvUrl: this.properties.externalPeopleCsvUrl || '',
       showExternalBadge: this.properties.showExternalBadge !== false,
@@ -274,6 +287,28 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
   }
 
   /* ── Custom property pane fields ───────────────────────────── */
+
+  /**
+   * A plain explanatory note for the property pane. PropertyPaneLabel renders SharePoint's semibold
+   * label, which makes long help text look like a heading, so notes are regular-weight muted text.
+   */
+  private _noteField(key: string, text: string): IPropertyPaneField<IPropertyPaneCustomFieldProps> {
+    return {
+      type: PropertyPaneFieldType.Custom,
+      targetProperty: key,
+      properties: {
+        key,
+        onRender: (elem: HTMLElement): void => {
+          elem.textContent = '';
+          const p = document.createElement('p');
+          p.textContent = text;
+          p.style.cssText = 'margin:0 0 4px;font-size:12px;font-weight:400;line-height:1.5;color:#605e5c;white-space:normal;';
+          elem.appendChild(p);
+        },
+        onDispose: (elem: HTMLElement): void => { elem.textContent = ''; }
+      }
+    } as IPropertyPaneField<IPropertyPaneCustomFieldProps>;
+  }
 
   private _disposeCustomField(elem: HTMLElement): void {
     const handle = this._customFields.get(elem);
@@ -713,7 +748,42 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
     addBtn.type = 'button';
     addBtn.textContent = strings.PropertyPane_CustomAttributes_AddButton;
     addBtn.style.cssText = 'padding:6px 14px;border:1px solid #c8c6c4;border-radius:2px;background:#fff;cursor:pointer;font-size:13px;color:#323130;';
-    elem.appendChild(addBtn);
+
+    const addStandardBtn = document.createElement('button');
+    addStandardBtn.type = 'button';
+    addStandardBtn.textContent = strings.PropertyPane_CustomAttributes_AddStandardButton;
+    addStandardBtn.title = strings.PropertyPane_CustomAttributes_AddStandardTitle;
+    addStandardBtn.style.cssText = 'padding:6px 14px;border:1px solid #c8c6c4;border-radius:2px;background:#fff;cursor:pointer;font-size:13px;color:#323130;';
+
+    // The two add buttons share a row that wraps (the pane is narrow); restoring the order is a
+    // secondary action, so it is a text link on its own line underneath
+    const actionsRow = document.createElement('div');
+    actionsRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;';
+    actionsRow.appendChild(addBtn);
+    actionsRow.appendChild(addStandardBtn);
+    elem.appendChild(actionsRow);
+
+    const restoreOrderBtn = document.createElement('button');
+    restoreOrderBtn.type = 'button';
+    restoreOrderBtn.textContent = strings.PropertyPane_CustomAttributes_RestoreOrderButton;
+    restoreOrderBtn.title = strings.PropertyPane_CustomAttributes_RestoreOrderTitle;
+    // A real button (keyboard and screen readers) that looks like a link
+    restoreOrderBtn.style.cssText = 'display:block;margin:8px 0 0;padding:0;border:0;background:none;font-size:13px;color:#0078d4;text-decoration:underline;cursor:pointer;text-align:start;';
+    elem.appendChild(restoreOrderBtn);
+
+    // The fields the Directory card shows by default, in its order
+    const STANDARD_FIELDS: Array<{ field: string }> = [
+      { field: 'department' }, { field: 'officeLocation' }, { field: 'mail' },
+      { field: 'businessPhone' }, { field: 'mobilePhone' },
+    ];
+
+    // The Directory card's original order: the standard fields first, in their usual order, then
+    // everything else (custom attributes, manager, ...) in the order it already has
+    const inStandardOrder = (list: ICustomAttributeConfig[]): ICustomAttributeConfig[] => {
+      const standard: ICustomAttributeConfig[] = [];
+      STANDARD_FIELDS.forEach(s => list.filter(c => c.graphField === s.field).forEach(c => standard.push(c)));
+      return standard.concat(list.filter(c => standard.indexOf(c) < 0));
+    };
 
     const rowRefs: Map<string, IRowRefs> = new Map();
     const getList = (): ICustomAttributeConfig[] => (this.properties.customAttributes || []).slice();
@@ -728,6 +798,22 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       addBtn.style.opacity = atCap ? '0.5' : '1';
       addBtn.style.cursor = atCap ? 'default' : 'pointer';
       addBtn.title = atCap ? formatString(strings.PropertyPane_CustomAttributes_MaxTooltip, { max: MAX_CUSTOM_ATTRIBUTES }) : '';
+      updateStandardBtnState();
+    };
+    // Disabled once every standard field is in the list (or the list is full)
+    const updateStandardBtnState = (): void => {
+      const list = getList();
+      const present = list.map(c => c.graphField);
+      const nothingToAdd = STANDARD_FIELDS.every(s => present.indexOf(s.field) >= 0) || list.length >= MAX_CUSTOM_ATTRIBUTES;
+      addStandardBtn.disabled = nothingToAdd;
+      addStandardBtn.style.opacity = nothingToAdd ? '0.5' : '1';
+      addStandardBtn.style.cursor = nothingToAdd ? 'default' : 'pointer';
+      // Restoring has nothing to do when the list is already in that order
+      const alreadyInOrder = inStandardOrder(list).every((c, i) => c === list[i]);
+      restoreOrderBtn.disabled = alreadyInOrder;
+      restoreOrderBtn.style.opacity = alreadyInOrder ? '0.5' : '1';
+      restoreOrderBtn.style.cursor = alreadyInOrder ? 'default' : 'pointer';
+      restoreOrderBtn.style.textDecoration = alreadyInOrder ? 'none' : 'underline';
     };
 
     // The tree shows at most MAX_CHART_CARD_FIELDS extra lines: once that many are on, the
@@ -1067,7 +1153,143 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       refs.fieldInput.focus();
     });
 
+    restoreOrderBtn.addEventListener('click', () => {
+      const list = getList();
+      const next = inStandardOrder(list);
+      if (next.every((c, i) => c === list[i])) return;
+      commit(next);
+      reorderRows(next);
+      // Nothing left to restore, so the button disables itself; hand focus to the add button
+      // rather than letting it fall back to the page
+      if (restoreOrderBtn.disabled) addStandardBtn.disabled ? addBtn.focus() : addStandardBtn.focus();
+    });
+
+    // Adds the standard fields that aren't in the list yet, in the order the Directory card
+    // has always shown them, so they can then be reordered, relabeled or hidden like any other
+    addStandardBtn.addEventListener('click', () => {
+      const list = getList();
+      const present = list.map(c => c.graphField);
+      const missing = STANDARD_FIELDS.filter(s => present.indexOf(s.field) < 0)
+        .slice(0, Math.max(0, MAX_CUSTOM_ATTRIBUTES - list.length));
+      if (missing.length === 0) return;
+      const added: ICustomAttributeConfig[] = missing.map(s => ({
+        id: 'attr-' + Date.now() + '-' + Math.random().toString(36).slice(2),
+        graphField: s.field,
+        label: defaultLabelFor(s.field),
+        showInDirectory: true,
+        // The profile card always shows the department as a header badge, so a row would be redundant
+        showInOrgChart: s.field !== 'department',
+      }));
+      // The standard fields go above the custom ones, in the Directory card's usual order
+      const newList = inStandardOrder([...list, ...added]);
+      added.forEach((cfg, i) => {
+        const refs = buildRow(cfg, list.length + i, true);
+        rowRefs.set(cfg.id, refs);
+        rowsContainer.appendChild(refs.row);
+        applyRowValues(refs, cfg);
+      });
+      updateEmptyState();
+      commit(newList);
+      reorderRows(newList);
+      updateStandardBtnState();
+    });
+
     this._customFields.set(elem, handle);
+  }
+
+  // "Order the profile card separately": a checkbox plus a small reorder list of the fields the
+  // profile card draws from the field list. The order is stored as ids in profileFieldOrder;
+  // off (the default) means the card follows the main list's order.
+  private _renderProfileOrderField(elem: HTMLElement, changeCallback: ChangeCallback): void {
+    if (this._resyncCustomField(elem, changeCallback)) return;
+    elem.innerHTML = '';
+
+    const toggleWrap = document.createElement('label');
+    toggleWrap.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:13px;color:#323130;cursor:pointer;margin:12px 0 4px;';
+    const toggle = document.createElement('input');
+    toggle.type = 'checkbox';
+    toggle.id = this._fieldId('profile-order-toggle');
+    const toggleText = document.createElement('span');
+    toggleText.textContent = strings.PropertyPane_ProfileOrder_Toggle;
+    toggleWrap.appendChild(toggle);
+    toggleWrap.appendChild(toggleText);
+
+    const hint = document.createElement('div');
+    hint.style.cssText = 'font-size:12px;color:#605e5c;margin-bottom:6px;';
+    hint.textContent = strings.PropertyPane_ProfileOrder_Hint;
+
+    const listEl = document.createElement('div');
+    listEl.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
+    elem.appendChild(toggleWrap);
+    elem.appendChild(hint);
+    elem.appendChild(listEl);
+
+    // The fields the profile card draws from the list (department and the headcount are fixed there)
+    const eligible = () => enabledCardFields(this.properties.customAttributes, 'orgChart')
+      .filter(c => PROFILE_CARD_BUILTIN_FIELDS.indexOf(c.graphField) < 0);
+    const isOn = (): boolean => Array.isArray(this.properties.profileFieldOrder) && this.properties.profileFieldOrder.length > 0;
+    const commit = (order: string[]): void => {
+      const callback = this._customFields.get(elem)?.changeCallback;
+      if (callback) callback('profileFieldOrder', order);
+    };
+
+    const build = (focus?: { id: string; dir: -1 | 1 }): void => {
+      const fields = eligible();
+      toggle.checked = isOn();
+      // Nothing to order until at least one field is shown on the profile card
+      toggle.disabled = fields.length === 0;
+      listEl.innerHTML = '';
+      if (!toggle.checked) return;
+      const ordered = applyFieldOrder(fields, this.properties.profileFieldOrder);
+      ordered.forEach((c, i) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;gap:6px;border:1px solid #edebe9;border-radius:4px;padding:4px 8px;';
+        const name = document.createElement('span');
+        name.textContent = c.label;
+        name.style.cssText = 'flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+        const makeBtn = (glyph: string, title: string, ariaLabel: string, disabled: boolean, delta: -1 | 1): HTMLButtonElement => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = glyph;
+          b.title = title;
+          b.setAttribute('aria-label', ariaLabel);
+          b.disabled = disabled;
+          b.style.cssText = `flex-shrink:0;width:26px;height:26px;border:1px solid #c8c6c4;border-radius:2px;background:#fff;font-size:11px;line-height:1;color:#605e5c;opacity:${disabled ? 0.4 : 1};cursor:${disabled ? 'default' : 'pointer'};`;
+          b.addEventListener('click', () => {
+            const ids = ordered.map(o => o.id);
+            const to = i + delta;
+            ids[i] = ids[to];
+            ids[to] = c.id;
+            commit(ids);
+            build({ id: c.id, dir: delta });
+          });
+          return b;
+        };
+        const up = makeBtn('▲', strings.PropertyPane_CustomAttributes_MoveUpTitle,
+          formatString(strings.PropertyPane_CustomAttributes_MoveUpAriaLabel, { ordinal: i + 1 }), i === 0, -1);
+        const down = makeBtn('▼', strings.PropertyPane_CustomAttributes_MoveDownTitle,
+          formatString(strings.PropertyPane_CustomAttributes_MoveDownAriaLabel, { ordinal: i + 1 }), i === ordered.length - 1, 1);
+        row.appendChild(name);
+        row.appendChild(up);
+        row.appendChild(down);
+        listEl.appendChild(row);
+        // The pressed button moved with its row; keep keyboard focus on it
+        if (focus && focus.id === c.id) {
+          const target = focus.dir < 0 ? up : down;
+          if (!target.disabled) target.focus();
+          else (focus.dir < 0 ? down : up).focus();
+        }
+      });
+    };
+
+    toggle.addEventListener('change', () => {
+      // On: start from the current (main list) order so nothing moves; off: back to following it
+      commit(toggle.checked ? applyFieldOrder(eligible(), undefined).map(c => c.id) : []);
+      build();
+    });
+
+    this._customFields.set(elem, { changeCallback, sync: () => build(), dispose: () => { /* no timers to clean up */ } });
+    build();
   }
 
   private _renderExternalCsvField(elem: HTMLElement, changeCallback: ChangeCallback): void {
@@ -1462,17 +1684,13 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                     { key: 'search', text: strings.PropertyPane_DataSource_Search, iconProps: { officeFabricIconFontName: 'Search' } }
                   ]
                 }),
-                PropertyPaneLabel('dataSourceNote', {
-                  text: strings.PropertyPane_DataSource_Note
-                })
+                this._noteField('dataSourceNoteNote', strings.PropertyPane_DataSource_Note)
               ]
             },
             {
               groupName: strings.PropertyPane_Group_CustomAttributes,
               groupFields: [
-                PropertyPaneLabel('customAttributes', {
-                  text: strings.PropertyPane_CustomAttributes_Note
-                }),
+                this._noteField('customAttributesNote', strings.PropertyPane_CustomAttributes_Note),
                 ({
                   type: PropertyPaneFieldType.Custom,
                   targetProperty: 'customAttributes',
@@ -1480,6 +1698,17 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                     key: 'customAttributesField',
                     onRender: (elem: HTMLElement, _ctx: any, changeCallback: ChangeCallback) => {
                       this._renderCustomAttributesField(elem, changeCallback);
+                    },
+                    onDispose: (elem: HTMLElement) => { this._disposeCustomField(elem); }
+                  }
+                } as IPropertyPaneField<IPropertyPaneCustomFieldProps>),
+                ({
+                  type: PropertyPaneFieldType.Custom,
+                  targetProperty: 'profileFieldOrder',
+                  properties: {
+                    key: 'profileFieldOrderField',
+                    onRender: (elem: HTMLElement, _ctx: any, changeCallback: ChangeCallback) => {
+                      this._renderProfileOrderField(elem, changeCallback);
                     },
                     onDispose: (elem: HTMLElement) => { this._disposeCustomField(elem); }
                   }
@@ -1578,9 +1807,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
               groupName: strings.PropertyPane_Group_ExternalPeople,
               isCollapsed: true,
               groupFields: [
-                PropertyPaneLabel('externalPeople', {
-                  text: strings.PropertyPane_ExternalPeople_Note
-                }),
+                this._noteField('externalPeopleNote', strings.PropertyPane_ExternalPeople_Note),
                 ({
                   type: PropertyPaneFieldType.Custom,
                   targetProperty: 'externalPeopleCsvUrl',
@@ -1636,9 +1863,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                   onText: strings.PropertyPane_HideDisabled_On,
                   offText: strings.PropertyPane_HideDisabled_Off
                 }),
-                PropertyPaneLabel('hideDisabledAccounts', {
-                  text: strings.PropertyPane_HideDisabled_Note
-                }),
+                this._noteField('hideDisabledAccountsNote', strings.PropertyPane_HideDisabled_Note),
                 PropertyPaneToggle('hideNoJobTitle', {
                   label: strings.PropertyPane_HideNoJobTitle_Label,
                   onText: strings.PropertyPane_HideNoJobTitle_On,
@@ -1654,9 +1879,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                   onText: strings.PropertyPane_OnlyLicensed_On,
                   offText: strings.PropertyPane_OnlyLicensed_Off
                 }),
-                PropertyPaneLabel('onlyLicensedUsers', {
-                  text: strings.PropertyPane_OnlyLicensed_Note
-                }),
+                this._noteField('onlyLicensedUsersNote', strings.PropertyPane_OnlyLicensed_Note),
               ]
             },
             {
@@ -1683,9 +1906,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
               groupName: strings.PropertyPane_Group_OrgChartFeatures,
               isCollapsed: true,
               groupFields: [
-                PropertyPaneLabel('enableFindMe', {
-                  text: strings.PropertyPane_FeatureToggles_Note
-                }),
+                this._noteField('enableFindMeNote', strings.PropertyPane_FeatureToggles_Note),
                 PropertyPaneToggle('enableFindMe', {
                   label: strings.PropertyPane_FindMe_Label,
                   onText: strings.PropertyPane_Visible,
@@ -1714,6 +1935,28 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
               ]
             },
             {
+              groupName: strings.PropertyPane_Group_Downloads,
+              isCollapsed: true,
+              groupFields: [
+                this._noteField('allowPdfDownloadNote', strings.PropertyPane_Downloads_Note),
+                PropertyPaneToggle('allowPdfDownload', {
+                  label: strings.PropertyPane_Downloads_Pdf_Label,
+                  onText: strings.PropertyPane_Visible,
+                  offText: strings.PropertyPane_Hidden
+                }),
+                PropertyPaneToggle('allowCsvDownload', {
+                  label: strings.PropertyPane_Downloads_Csv_Label,
+                  onText: strings.PropertyPane_Visible,
+                  offText: strings.PropertyPane_Hidden
+                }),
+                PropertyPaneToggle('allowImageDownload', {
+                  label: strings.PropertyPane_Downloads_Image_Label,
+                  onText: strings.PropertyPane_Visible,
+                  offText: strings.PropertyPane_Hidden
+                })
+              ]
+            },
+            {
               groupName: strings.PropertyPane_Group_Directory,
               isCollapsed: true,
               groupFields: [
@@ -1728,9 +1971,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                     onDispose: (elem: HTMLElement) => { this._disposeCustomField(elem); }
                   }
                 } as IPropertyPaneField<IPropertyPaneCustomFieldProps>),
-                PropertyPaneLabel('pageSize', {
-                  text: strings.PropertyPane_PageSize_Note
-                })
+                this._noteField('pageSizeNote', strings.PropertyPane_PageSize_Note)
               ]
             },
             {

@@ -9,6 +9,7 @@ import { Label } from '@fluentui/react/lib/Label';
 import { IUserSettings } from '../ISmartOrgChartProps';
 import { ISettingsPanelProps } from './ISettingsPanelProps';
 import { formatString } from '../localeUtils';
+import { getAdoptedStandardFields } from '../cardFields';
 import * as strings from 'SmartOrgChartWebPartStrings';
 import styles from './SettingsPanel.module.scss';
 
@@ -71,6 +72,7 @@ export class SettingsPanel extends React.Component<ISettingsPanelProps, ISetting
   public render(): React.ReactElement {
     const { isOpen, onDismiss, mockSize, onMockSizeChange, locale, customAttributes } = this.props;
     const { draft } = this.state;
+    const adopted = getAdoptedStandardFields(customAttributes);
 
     return (
       <Panel
@@ -117,18 +119,24 @@ export class SettingsPanel extends React.Component<ISettingsPanelProps, ISetting
 
           <div className={styles.toggleGroup}>
             <Label>{strings.Settings_ShowOnCardsLabel}</Label>
-            <Toggle
-              label={strings.Settings_EmailAddressLabel}
-              checked={draft.showEmail}
-              onChange={(_, v) => this._update('showEmail', !!v)}
-              inlineLabel
-            />
-            <Toggle
-              label={strings.Settings_PhoneNumberLabel}
-              checked={draft.showPhone}
-              onChange={(_, v) => this._update('showPhone', !!v)}
-              inlineLabel
-            />
+            {/* Email and phone only apply to the Directory; once the admin lists them in the
+                field list they get their own toggle below, so these would do nothing */}
+            {!adopted.email && (
+              <Toggle
+                label={strings.Settings_EmailAddressLabel}
+                checked={draft.showEmail}
+                onChange={(_, v) => this._update('showEmail', !!v)}
+                inlineLabel
+              />
+            )}
+            {!adopted.phone && (
+              <Toggle
+                label={strings.Settings_PhoneNumberLabel}
+                checked={draft.showPhone}
+                onChange={(_, v) => this._update('showPhone', !!v)}
+                inlineLabel
+              />
+            )}
             <Toggle
               label={strings.Settings_DepartmentLabel}
               checked={draft.showDepartment}

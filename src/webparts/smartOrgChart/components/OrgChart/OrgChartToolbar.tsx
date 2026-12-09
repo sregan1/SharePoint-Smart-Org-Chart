@@ -86,9 +86,9 @@ export interface IOrgChartToolbarProps {
   onToggleUserFilter: (key: UserFilterKey) => void;
 
   onExportPdf?: () => void;   // omitted where the print-based PDF export isn't available
-  onExportCsv: () => void;
-  onExportPng: () => void;
-  onExportSvg: () => void;
+  onExportCsv?: () => void;   // omitted when the admin hides CSV downloads
+  onExportPng?: () => void;   // omitted when the admin hides image downloads
+  onExportSvg?: () => void;
 
   rootPickerRef: React.RefObject<HTMLDivElement>;
   runtimeRootUser: IGraphUser | null;
@@ -107,6 +107,69 @@ export interface IOrgChartToolbarProps {
 }
 
 const preventMouseFocus = (e: React.MouseEvent): void => { e.preventDefault(); };
+
+interface IDownloadItem { key: string; icon: string; label: string; onClick?: () => void; }
+
+/** A single toolbar button that opens a menu of the available download formats (hidden when none are allowed). */
+const DownloadMenu: React.FC<{ items: IDownloadItem[] }> = ({ items }) => {
+  const [open, setOpen] = React.useState(false);
+  const wrapRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e: MouseEvent): void => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [open]);
+
+  const available = items.filter(i => !!i.onClick);
+  if (available.length === 0) return null;
+  const onKeyDown = (e: React.KeyboardEvent): void => {
+    if (e.key === 'Escape' && open) {
+      e.stopPropagation();
+      setOpen(false);
+      wrapRef.current?.querySelector<HTMLButtonElement>('button[aria-haspopup]')?.focus();
+    } else if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      const btns = Array.from(wrapRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') || []);
+      const i = btns.indexOf(document.activeElement as HTMLButtonElement);
+      const next = e.key === 'ArrowDown' ? (i + 1) % btns.length : (i - 1 + btns.length) % btns.length;
+      btns[next]?.focus();
+    }
+  };
+  return (
+    <div className={styles.downloadWrap} ref={wrapRef} onKeyDown={onKeyDown}>
+      <button
+        className={`${styles.iconToolBtn} ${open ? styles.iconToolBtnActive : ''}`}
+        onClick={() => setOpen(o => !o)}
+        title={strings.Chart_DownloadMenuTitle}
+        aria-label={strings.Chart_DownloadMenuTitle}
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <Icon iconName="Download" />
+      </button>
+      {open && (
+        <div className={styles.downloadMenu} role="menu" aria-label={strings.Chart_DownloadMenuTitle}>
+          {available.map((it, idx) => (
+            <button
+              key={it.key}
+              role="menuitem"
+              className={styles.downloadItem}
+              title={it.label}
+              autoFocus={idx === 0}
+              onClick={() => { setOpen(false); it.onClick?.(); }}
+            >
+              <Icon iconName={it.icon} aria-hidden="true" />
+              <span>{it.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const OrgChartToolbar: React.FC<IOrgChartToolbarProps> = (p) => {
   const [zoomDraft, setZoomDraft] = React.useState<string | null>(null);
@@ -332,21 +395,15 @@ export const OrgChartToolbar: React.FC<IOrgChartToolbarProps> = (p) => {
         </div>
       )}
 
-      {/* Export PDF / CSV */}
-      {p.onExportPdf && (
-        <button className={styles.iconToolBtn} onClick={p.onExportPdf} title={strings.Chart_DownloadPdfTitle} aria-label={strings.Chart_DownloadPdfTitle}>
-          <Icon iconName="PDF" />
-        </button>
-      )}
-      <button className={styles.iconToolBtn} onClick={p.onExportCsv} title={strings.Chart_DownloadCsvTitle} aria-label={strings.Chart_DownloadCsvTitle}>
-        <Icon iconName="ExcelDocument" />
-      </button>
-      <button className={styles.iconToolBtn} onClick={p.onExportPng} title={strings.Chart_DownloadPngTitle} aria-label={strings.Chart_DownloadPngTitle}>
-        <Icon iconName="Photo2" />
-      </button>
-      <button className={styles.iconToolBtn} onClick={p.onExportSvg} title={strings.Chart_DownloadSvgTitle} aria-label={strings.Chart_DownloadSvgTitle}>
-        <Icon iconName="SVGLogo" />
-      </button>
+      {/* One Download button; the format is chosen from its menu */}
+      <DownloadMenu
+        items={[
+          { key: 'pdf', icon: 'PDF', label: strings.Chart_DownloadPdfTitle, onClick: p.onExportPdf },
+          { key: 'csv', icon: 'ExcelDocument', label: strings.Chart_DownloadCsvTitle, onClick: p.onExportCsv },
+          { key: 'png', icon: 'Photo2', label: strings.Chart_DownloadPngTitle, onClick: p.onExportPng },
+          { key: 'svg', icon: 'SVGLogo', label: strings.Chart_DownloadSvgTitle, onClick: p.onExportSvg }
+        ]}
+      />
 
       {/* Root picker — "View from person…" */}
       <div className={styles.rootPickerWrapper} ref={p.rootPickerRef}>

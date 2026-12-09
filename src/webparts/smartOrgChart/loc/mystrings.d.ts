@@ -10,6 +10,11 @@ declare interface ISmartOrgChartWebPartStrings {
   PropertyPane_Group_OrgChart: string;
   PropertyPane_Group_OrgChartFeatures: string;
   PropertyPane_Group_Directory: string;
+  PropertyPane_Group_Downloads: string;
+  PropertyPane_Downloads_Note: string;
+  PropertyPane_Downloads_Pdf_Label: string;
+  PropertyPane_Downloads_Csv_Label: string;
+  PropertyPane_Downloads_Image_Label: string;
   PropertyPane_Group_Demo: string;
 
   // ── Property pane: General ──
@@ -73,6 +78,12 @@ declare interface ISmartOrgChartWebPartStrings {
   PropertyPane_CustomAttributes_Heading: string;
   PropertyPane_CustomAttributes_Empty: string;
   PropertyPane_CustomAttributes_AddButton: string;
+  PropertyPane_CustomAttributes_AddStandardButton: string;
+  PropertyPane_CustomAttributes_AddStandardTitle: string;
+  PropertyPane_CustomAttributes_RestoreOrderButton: string;
+  PropertyPane_CustomAttributes_RestoreOrderTitle: string;
+  PropertyPane_ProfileOrder_Toggle: string;
+  PropertyPane_ProfileOrder_Hint: string;
   PropertyPane_CustomAttributes_MaxTooltip: string;
   PropertyPane_CustomAttributes_FieldNameLabel: string;
   PropertyPane_CustomAttributes_FieldPlaceholder: string;
@@ -102,6 +113,7 @@ declare interface ISmartOrgChartWebPartStrings {
   Notice_DataIncomplete: string;
   Chart_DownloadPngTitle: string;
   Chart_DownloadSvgTitle: string;
+  Chart_DownloadMenuTitle: string;
   Chart_MinimapAria: string;
   Directory_FilterByFieldAria: string;
   Directory_ContactOptions: string;

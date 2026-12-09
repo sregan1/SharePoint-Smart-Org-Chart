@@ -290,8 +290,19 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
     return filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
   }
 
+  /** The fixed-slot show flags, minus any standard field the admin moved into the field list. */
+  private _fixedFieldFlags(): { showEmail: boolean; showPhone: boolean; showDepartment: boolean; showOffice: boolean } {
+    const { adoptedFields: a } = this.props;
+    return {
+      showEmail: this.props.showEmail && !(a && a.email),
+      showPhone: this.props.showPhone && !(a && a.phone),
+      showDepartment: this.props.showDepartment && !(a && a.department),
+      showOffice: this.props.showOffice && !(a && a.office),
+    };
+  }
+
   public exportExcel(): void {
-    const { showEmail, showPhone, showDepartment, showOffice } = this.props;
+    const { showEmail, showPhone, showDepartment, showOffice } = this._fixedFieldFlags();
     // The configured fields go in too, in the order they're shown
     const extraColumns = this._getDirectoryAttributes().map(attr => ({
       label: attr.label,
@@ -704,7 +715,8 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
   }
 
   private _renderCardGrid(paged: IGraphUser[]): React.ReactElement {
-    const { cardSize, showEmail, showPhone, showDepartment, showOffice } = this.props;
+    const { cardSize } = this.props;
+    const { showEmail, showPhone, showDepartment, showOffice } = this._fixedFieldFlags();
     const dirAttrs = this._getDirectoryAttributes();
 
     return (
@@ -803,7 +815,7 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
   }
 
   private _renderListView(paged: IGraphUser[]): React.ReactElement {
-    const { showEmail, showPhone, showDepartment, showOffice } = this.props;
+    const { showEmail, showPhone, showDepartment, showOffice } = this._fixedFieldFlags();
     const dirAttrs = this._getDirectoryAttributes();
 
     return (
@@ -1039,15 +1051,17 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
             </button>
           )}
 
-          <button
-            className={styles.exportExcelBtn}
-            onClick={() => this.exportExcel()}
-            disabled={filtered.length === 0}
-            title={strings.Directory_ExportCsvTitle}
-          >
-            <Icon iconName="Download" aria-hidden="true" />
-            <span>{strings.Directory_ExportCsvButton}</span>
-          </button>
+          {this.props.allowCsvExport !== false && (
+            <button
+              className={styles.exportExcelBtn}
+              onClick={() => this.exportExcel()}
+              disabled={filtered.length === 0}
+              title={strings.Directory_ExportCsvTitle}
+            >
+              <Icon iconName="Download" aria-hidden="true" />
+              <span>{strings.Directory_ExportCsvButton}</span>
+            </button>
+          )}
 
           <div className={styles.viewToggle} role="group" aria-label={strings.Directory_ViewModeAria}>
             <button

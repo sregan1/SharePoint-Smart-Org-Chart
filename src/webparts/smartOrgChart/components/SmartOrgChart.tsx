@@ -4,6 +4,7 @@ import { Icon } from '@fluentui/react/lib/Icon';
 import { MessageBar, MessageBarType } from '@fluentui/react/lib/MessageBar';
 import { MSGraphClientV3 } from '@microsoft/sp-http';
 import { GraphService, ICustomAttributeConfig, IExternalPersonConfig, IUserFilterOptions, isBuiltInCardField } from '../../../services/GraphService';
+import { IAdoptedStandardFields, getAdoptedStandardFields, getListedGraphFields } from './cardFields';
 import { MockGraphService, MockCompanySize, DEMO_EXTERNAL_CSV_URL, DEMO_EXTERNAL_CSV_TEXT } from '../../../services/MockGraphService';
 import {
   IExternalCsvResult, loadExternalPeopleFromCsv, parseExternalPeopleCsv, toServerRelativePath,
@@ -455,6 +456,23 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
     return out;
   }
 
+  // Standard fields (email, phone, ...) the admin put in the field list; taken from the
+  // unfiltered list so a reader hiding one doesn't bring the fixed version back
+  private _adoptedMemo: { src?: ICustomAttributeConfig[]; out: IAdoptedStandardFields } = { out: getAdoptedStandardFields(undefined) };
+  private _adoptedFields(): IAdoptedStandardFields {
+    const src = this.props.customAttributes || NO_ATTRIBUTES;
+    if (this._adoptedMemo.src !== src) this._adoptedMemo = { src, out: getAdoptedStandardFields(src) };
+    return this._adoptedMemo.out;
+  }
+
+  // Graph fields in the unfiltered admin list (same reasoning as _adoptedFields)
+  private _listedMemo: { src?: ICustomAttributeConfig[]; out: string[] } = { out: [] };
+  private _listedFields(): string[] {
+    const src = this.props.customAttributes || NO_ATTRIBUTES;
+    if (this._listedMemo.src !== src) this._listedMemo = { src, out: getListedGraphFields(src) };
+    return this._listedMemo.out;
+  }
+
   private _persistSettings = (settings: IUserSettings): void => {
     // Only persist the font size when the user chose something other than the
     // admin default, so later changes to that default still reach them
@@ -565,9 +583,11 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
               showDepartment={userSettings.showDepartment}
               showOffice={userSettings.showOffice}
               pageSize={this.props.pageSize}
+              allowCsvExport={this.props.allowCsvDownload !== false}
               theme={theme}
               accentColor={accentColor}
               customAttributes={this._visibleAttributes(userSettings.hiddenFields)}
+              adoptedFields={this._adoptedFields()}
             />
           )}
 
@@ -586,6 +606,8 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
               theme={theme}
               accentColor={accentColor}
               customAttributes={this._visibleAttributes(userSettings.hiddenFields)}
+              listedFields={this._listedFields()}
+              profileFieldOrder={this.props.profileFieldOrder}
               currentUserEmail={this.props.context?.pageContext?.user?.email || ''}
               compactCards={userSettings.compactCards}
               defaultLayout={defaultLayout || 'vertical'}
@@ -595,7 +617,9 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
               enableDeptFilter={this.props.enableDeptFilter !== false}
               enableUserFilter={this.props.enableUserFilter !== false}
               defaultZoom={this.props.defaultZoom ?? 0}
-              allowPdfExport={!this.props.isTeams}
+              allowPdfExport={!this.props.isTeams && this.props.allowPdfDownload !== false}
+              allowCsvExport={this.props.allowCsvDownload !== false}
+              allowImageExport={this.props.allowImageDownload !== false}
             />
           )}
         </div>

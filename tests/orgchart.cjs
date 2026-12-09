@@ -24,7 +24,33 @@ const waitCards = (page, cond, what) =>
 // Tree buttons are clicked in the page: Puppeteer's scroll-into-view would shift the clipped canvas under the cursor
 const domClick = (page, selector) => page.evaluate(sel => document.querySelector(sel).click(), selector);
 const toggleBranch = (page, id) => domClick(page, `[data-soc-id="${id}"] button[aria-expanded]`);
+// The toolbar has one Download button; the format is picked from its menu
+const pickDownload = async (page, title) => {
+  await domClick(page, 'button[aria-label="Download or print"]');
+  await page.waitForSelector('[role="menuitem"]');
+  await page.evaluate(t => document.querySelector('[role="menuitem"][title="' + t + '"]').click(), title);
+};
 const byTitle = (page, title) => page.$(`button[title="${title}"], button[aria-label="${title}"]`);
+
+test('download buttons can be hidden by the admin (Directory and org chart)', async env => {
+  const page = await open(env, '&downloads=none');
+  assert(!(await byTitle(page, 'Download or print')), 'the Download button disappears when every format is hidden');
+  await page.close();
+  const dir = await env.newPage();
+  await dir.goto(`${env.base}?view=directory&downloads=none`, { waitUntil: 'networkidle0' });
+  await dir.waitForSelector('[class*="__card"]');
+  assert(!(await dir.$('[class*="exportExcelBtn"]')), 'Directory CSV button hidden');
+  await dir.close();
+  const shown = await open(env);
+  assert(await byTitle(shown, 'Download or print'), 'visible by default');
+  await domClick(shown, 'button[aria-label="Download or print"]');
+  await shown.waitForSelector('[role="menuitem"]');
+  const items = await shown.$$eval('[role="menuitem"]', els => els.map(e => e.title));
+  assert.deepEqual(items, ['Download as PDF', 'Download as CSV spreadsheet', 'Download chart as PNG image', 'Download chart as SVG image']);
+  await shown.keyboard.press('Escape');
+  assert(!(await shown.$('[role="menuitem"]')), 'Escape closes the menu');
+  await shown.close();
+});
 
 test('tree semantics: root card, levels, expand state, report counts', async env => {
   const page = await open(env);
@@ -225,16 +251,16 @@ test('zoom controls: in, out, reset, fit, typed percentage', async env => {
 test('exports: CSV matches the tree, PDF opens a print page without markup injection, PNG/SVG download', async env => {
   const page = await open(env, '', { levels: 3 });
   const drawn = await cardCount(page);
-  await (await byTitle(page, 'Download as CSV spreadsheet')).click();
+  await pickDownload(page, 'Download as CSV spreadsheet');
   const csv = await waitForDownload(page, d => d.type.indexOf('text/csv') === 0, 'CSV');
   const rows = csv.text.replace(/^﻿/, '').split('\r\n').filter(Boolean);
   assert(rows.length - 1 >= drawn, 'the CSV has at least every drawn person');
   assert(/"Name".*"Manager".*"Level"/.test(rows[0]));
   await page.evaluate(() => { window.__printed = ''; window.open = () => ({ document: { write: h => { window.__printed = h; }, close() {}, readyState: 'loading' }, focus() {}, print() {} }); });
-  await (await byTitle(page, 'Download as PDF')).click();
+  await pickDownload(page, 'Download as PDF');
   await page.waitForFunction(() => window.__printed.length > 100);
   assert(/Alexandra Chen/.test(await page.evaluate(() => window.__printed)));
-  await (await byTitle(page, 'Download chart as SVG image')).click();
+  await pickDownload(page, 'Download chart as SVG image');
   const svg = await waitForDownload(page, d => d.type.indexOf('image/svg') === 0 && /^<svg/.test(d.text) && /Alexandra Chen/.test(d.text), 'SVG');
   assert((svg.text.match(/<rect width="168"/g) || []).length === drawn, 'one SVG box per drawn card');
 });

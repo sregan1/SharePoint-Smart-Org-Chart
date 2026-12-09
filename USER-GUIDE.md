@@ -82,7 +82,7 @@ Your search, letter, filters, and page are kept in the page address, so you can 
 
 Each card shows the employee's profile photo (or their initials if no photo is available), name, job title, and any additional fields you have enabled in [User Preferences](#6-user-preferences): email address, phone number, department, and office location.
 
-If your admin has configured any [Custom Attributes](#custom-attributes), those appear as extra fields on the card too (e.g. Employee ID, City, Cost Center). You can switch any of them off for yourself in [User Preferences](#6-user-preferences).
+If your admin has configured any [Custom Attributes](#custom-attributes), those appear as extra fields on the card too (e.g. Employee ID, City, Cost Center). You can switch any of them off for yourself in [User Preferences](#6-user-preferences). Your admin can also put the standard fields (department, office, email, phone) in that list to choose their order and labels; in that case the card shows them as the admin set them up, and you switch them on or off with their own switch in Preferences.
 
 ![Close-up of an employee card with photo, name, title, email and department](screenshots/05-directory-card.png)
 
@@ -173,9 +173,9 @@ The toolbar appears above the chart and contains the following controls (some ma
 | **Stats bar** (chart icon) | Toggles a summary bar showing total people, members, guests, and departments. |
 | **Department filter** (tools icon) | Shows checkboxes to show only selected departments. A badge on the button shows how many filters are active. |
 | **User type filter** (funnel icon) | Toggles visibility of Regular members and Guest users. |
-| **Export PDF** (PDF icon) | Opens the print dialog for the chart — choose **Save as PDF**. Allow pop-ups for the site if nothing opens. Not available inside Microsoft Teams. |
-| **Export CSV** (Excel icon) | Downloads the currently visible org chart as a CSV spreadsheet. |
-| **Export PNG / SVG** (picture icons) | Downloads the visible tree as an image. Photos are replaced by initials, and a very large chart is scaled down for PNG. Tree layouts only. |
+| **Download or print** (download icon) | One button that opens a menu of formats; pick one. **Download as PDF** opens the print dialog for the chart — choose **Save as PDF**. Allow pop-ups for the site if nothing opens. Not available inside Microsoft Teams. |
+| &nbsp; | **Download as CSV spreadsheet** saves the currently visible org chart as a CSV file. |
+| &nbsp; | **Download chart as PNG / SVG image** saves the visible tree as a picture. Photos are replaced by initials, and a very large chart is scaled down for PNG. Tree layouts only. |
 | **Zoom controls** | Visible in tree modes only. Zoom from 1% to 150% with **+** / **−**, by typing a percentage, or with **Fit entire chart** / reset. |
 
 #### Stats bar
@@ -199,8 +199,8 @@ The profile card shows:
 - **Profile photo** and **presence status** (Available, Busy, Away, etc.) pulled from Microsoft Teams
 - **Name, job title, and department**
 - **Direct and total reports** — e.g. "8 direct reports · 33 total" — shown when the person manages anyone
-- **Email, phone numbers, and office location**
-- **Custom Attributes** — any Entra ID fields your admin has configured to show here (see [Custom Attributes](#custom-attributes)), such as Employee ID or Cost Center
+- **Email, phone numbers, and office location** — in their usual spot, unless your admin has added them to the field list, in which case they appear in the order and with the labels the admin chose
+- **Custom Attributes** — any Entra ID fields your admin has configured to show here (see [Custom Attributes](#custom-attributes)), such as Employee ID or Cost Center. Your admin can give this card its own field order, separate from the Directory's.
 - **Disabled / Guest / External badges** where applicable
 - **Reports to** — the person's manager chain up to 8 levels, shown as clickable chips. Click any chip to jump to that manager.
 - **Dotted line** — if your admin has configured a dotted-line manager attribute, this person's secondary/dotted-line manager and any dotted-line reports appear here as clickable chips (↑ for their dotted-line manager, ↓ for dotted-line reports)
@@ -229,8 +229,8 @@ These toggles control what appears on employee cards in **both** the Employee Di
 
 | Setting | Default | Description |
 |---|---|---|
-| **Email address** | On | Show the email address on each card |
-| **Phone number** | On | Show the phone number on each card |
+| **Email address** | On | Show the email address on each Directory card. Not shown here when your admin has added email to the field list — it then has its own switch in the list of configured fields below. |
+| **Phone number** | On | Show the phone number on each Directory card. Replaced by its own switch(es) when your admin has added the phone fields to the field list. |
 | **Department** | On | Show the department badge on each card |
 | **Office location** | On | Show the office location on each card |
 | **Each custom field** | On | One switch per field your admin configured (for example Employee ID). Turn a field off to hide it for you everywhere it appears. |
@@ -252,7 +252,7 @@ Click **Save** to apply changes. **Cancel** closes the panel without applying un
 
 ### Export Org Chart to PDF
 
-Click the **PDF** button in the org chart toolbar to open the print dialog for the currently visible chart, then choose **Save as PDF** as the printer. (Allow pop-ups for the site if nothing opens. The button is hidden inside Microsoft Teams — use PNG, SVG, or CSV there.)
+Click the **Download or print** button in the org chart toolbar and choose **Download as PDF** to open the print dialog for the currently visible chart, then choose **Save as PDF** as the printer. (Allow pop-ups for the site if nothing opens. The button is hidden inside Microsoft Teams — use PNG, SVG, or CSV there.)
 
 - **Drill-Down mode:** exports the current person's header and their direct reports.
 - **Tree modes (Top Down / Left to Right):** exports all currently loaded and expanded nodes.
@@ -265,11 +265,11 @@ Click the **Export** button in the Employee Directory toolbar to download the cu
 
 ### Export Org Chart to CSV
 
-Click the **Excel** icon button in the org chart toolbar to download the currently visible org chart tree as a CSV file.
+Click the **Download or print** button in the org chart toolbar and choose **Download as CSV spreadsheet** to download the currently visible org chart tree as a CSV file.
 
 ### Export Org Chart to PNG or SVG
 
-In the tree layouts, click the **PNG** or **SVG** button in the toolbar to download the visible tree as a picture. Use SVG for a sharp image that scales to any size (it opens in a browser, PowerPoint, or a design tool). Photos are replaced by initials; a very large organization is scaled down for PNG.
+In the tree layouts, click the **Download or print** button in the toolbar and choose **PNG** or **SVG** to download the visible tree as a picture. Use SVG for a sharp image that scales to any size (it opens in a browser, PowerPoint, or a design tool). Photos are replaced by initials; a very large organization is scaled down for PNG.
 
 ---
 
@@ -335,11 +335,22 @@ For each field (up to 20), choose it from the list and configure:
 | **Attribute name** | The field to show, picked from three groups: **Built-in fields**, **Entra ID attributes** (such as `employeeId`, `companyName`, `city`, `state`, `country`, `postalCode`, `employeeHireDate`), and **Extension attributes** (`extensionAttribute1` through `extensionAttribute15`). |
 | **Display label** | The friendly name shown to users, e.g. "Cost Center" for `extensionAttribute3`. |
 | **Show in Directory** | Adds the field to Employee Directory cards and as a column in list view. |
-| **Show on profile card (Org Chart)** | Adds the field to the person profile card that opens from the org chart. |
+| **Show on profile card (Org Chart pop-up)** | Adds the field to the person profile card — the pop-up that opens when someone clicks a person in the org chart. |
 | **Filter by this field** | Adds a multi-select dropdown for the field to the Directory toolbar. |
 | **Show on tree cards (max 3)** | Adds the field as an extra line on every org chart tree card. Only three fields can use this; once three are on, the box is disabled for the others until you turn one off. |
 
 Each field also shows a one-line summary ("Shown on: Directory · Profile card …"). Click it to fold the options away; a long list opens folded. Use **+ Add attribute** to add a field, the **▲ / ▼** buttons to set the order, and **×** to remove one. A value is only shown for a person if that field actually has data in Azure AD — empty values are hidden rather than shown blank.
+
+**Standard fields (email, phone, department, office).** By default these sit in a fixed spot on the Directory card, ahead of your configured fields, and readers switch them on or off in Preferences. To choose their order, rename them, or hide one for everyone, add them to this list:
+
+- **+ Add standard fields** adds department, office, email, business phone and mobile phone (the ones not already listed), above your other fields and in the Directory card's usual order. Each can then be moved, relabeled, or limited to certain places like any other field.
+- **Restore standard order** (the link under the buttons) moves the standard fields back to the top in that original order. Your other fields keep their relative order and nothing is deleted. It is grayed out when the list is already in that order.
+- A standard field that is in the list is shown **only** at its position in the list, and only where its boxes are ticked. Untick **Show in Directory** to hide it on the Directory cards for everyone. Readers then use that field's own switch in Preferences instead of the fixed Email/Phone toggles.
+- On the profile card, department stays in the header badge and the report count stays on its own line, so listing those two does not add a second copy.
+
+**Separate order for the profile card.** The **profile card** is the pop-up that opens when someone clicks a person in the org chart. Normally it uses the same field order as the list above. Tick **Order the profile card separately** to give it its own order: a short list of the fields it shows appears, with ▲ / ▼ buttons. Fields you add later are placed after the ones you ordered; unticking the box returns the card to the main order.
+
+![The Additional Card Fields editor with the standard fields added above the custom ones, the Restore standard order link, and Order the profile card separately ticked with its own list](screenshots/19-field-list-editor.png)
 
 ### External People
 
@@ -398,6 +409,18 @@ These toggles show or hide individual toolbar buttons and features. Hide control
 | Org stats bar | On |
 | Department filter | On |
 | User type filter | On |
+
+### Downloads
+
+These toggles decide which download buttons readers see. Turn one off if you do not want people to export your organization's data. All are on by default.
+
+| Setting | What it hides |
+|---|---|
+| PDF download | The PDF choice in the org chart's Download menu |
+| CSV / Excel download | The download button in the Directory and the CSV choice in the org chart's Download menu |
+| Image download | The PNG and SVG choices in the org chart's Download menu (the menu button disappears when every format is hidden) |
+
+Hiding the buttons removes the convenient exports; it does not stop someone from copying what they can see on screen.
 
 ### Directory
 

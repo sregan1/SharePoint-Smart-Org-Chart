@@ -293,6 +293,22 @@ async function clickAndWait(page, selector, ms = 600) {
     await goAndWait(page, '/?view=orgchart&layout=horizontal&levels=3', 3000);
     await screenshot(page, '18-orgchart-horizontal.png');
 
+    // ── 19 Field-list editor (property pane) ──────────────────────────────────
+    // The web part's real "Additional Card Fields" editor in the demo's side panel: the standard
+    // fields added above the custom ones, and the profile card ordered separately. The viewport is
+    // taller for this shot so the whole panel fits without scrolling.
+    await goAndWait(page, '/?view=directory&pane=attrs&standard=1', 1500);
+    await page.setViewport({ width: VIEWPORT.width, height: 1250 });
+    await wait(400);
+    const paneBox = await page.evaluate(() => {
+      const aside = document.querySelector('aside');
+      if (!aside) return null;
+      const r = aside.getBoundingClientRect();
+      return { x: Math.floor(r.left), y: 0, width: Math.ceil(r.width), height: Math.ceil(r.height) };
+    });
+    await screenshot(page, '19-field-list-editor.png', paneBox || undefined);
+    await page.setViewport(VIEWPORT);
+
     console.log(`\nAll screenshots saved to ${SHOTS_DIR}`);
 
   } catch (err) {

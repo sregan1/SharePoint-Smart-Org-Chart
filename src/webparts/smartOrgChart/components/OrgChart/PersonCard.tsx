@@ -3,7 +3,7 @@ import { Icon } from '@fluentui/react/lib/Icon';
 import { FocusTrapZone } from '@fluentui/react/lib/FocusTrapZone';
 import { ICustomAttributeConfig, IGraphUser, PresenceAvailability } from '../../../../services/GraphService';
 import { EXTERNAL_BADGE, ExternalBadgeContext, PRESENCE_COLOR, PRESENCE_LABEL, getInitials } from '../personUtils';
-import { PROFILE_CARD_BUILTIN_FIELDS, enabledCardFields, getCardFieldHref, getCardFieldIcon, getCardFieldValue } from '../cardFields';
+import { PROFILE_CARD_BUILTIN_FIELDS, applyFieldOrder, enabledCardFields, getCardFieldHref, getCardFieldIcon, getCardFieldValue } from '../cardFields';
 import { OrgChartTheme, getThemeTokens } from './orgTheme';
 import { dedupeUsers } from './orgTreeUtils';
 import { formatString } from '../localeUtils';
@@ -25,13 +25,17 @@ export interface IPersonCardProps {
   totalReportCount: number;
   /** Admin-configured Entra ID attributes; only entries with showInOrgChart apply here */
   customAttributes: ICustomAttributeConfig[];
+  /** Graph fields in the admin's full list (before any reader hid some); defaults to customAttributes' fields */
+  listedFields?: string[];
+  /** The admin's separate order (field ids) for this card; absent means follow the main field list's order */
+  fieldOrder?: string[];
   onClose: () => void;
   onFocus: (user: IGraphUser) => void;
 }
 
 export const PersonCard: React.FC<IPersonCardProps> = ({
   user, photo, presence, theme, accentColor, managerChain, dottedManager, dottedReports,
-  directReportCount, totalReportCount, customAttributes, onClose, onFocus
+  directReportCount, totalReportCount, customAttributes, listedFields, fieldOrder, onClose, onFocus
 }) => {
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') onClose(); };
@@ -61,6 +65,20 @@ export const PersonCard: React.FC<IPersonCardProps> = ({
   const chain      = dedupeUsers(managerChain, user.id);
   const reports    = dedupeUsers(dottedReports, user.id);
   const onAccentStyle = t.isCustom ? { color: t.onAccent } : undefined;
+  // Email, phones and office in the admin's field list render from it (in its order) instead of the fixed rows.
+  // Checked against the full list, so a reader hiding one doesn't bring the fixed row back.
+  const listed = listedFields || customAttributes.map(c => c.graphField);
+  const isListed = (field: string): boolean => listed.indexOf(field) >= 0;
+  const copyEmailButton = user.mail ? (
+    <button
+      onClick={() => copy(user.mail, 'email')}
+      title={strings.PersonCard_CopyEmailTitle}
+      aria-label={copied === 'email' ? strings.PersonCard_EmailCopiedAria : strings.PersonCard_CopyEmailTitle}
+      style={{ background: 'none', border: 'none', cursor: 'pointer', color: t.subText, padding: '2px 4px' }}
+    >
+      <Icon iconName={copied === 'email' ? 'CheckMark' : 'Copy'} />
+    </button>
+  ) : null;
 
   return (
     <div className={styles.personCardOverlay} onClick={onClose}>
@@ -127,39 +145,32 @@ export const PersonCard: React.FC<IPersonCardProps> = ({
 
           {/* Info fields */}
           <div className={styles.personCardFields} style={{ background: t.fieldBg, borderColor: t.border }}>
-            {user.mail && (
+            {!isListed('mail') && user.mail && (
               <div className={styles.personCardField}>
                 <Icon iconName="Mail" className={styles.personCardFieldIcon} style={{ color: t.accentText }} />
                 <a href={`mailto:${user.mail}`} className={styles.personCardFieldLink} style={{ color: t.accentText }}>{user.mail}</a>
-                <button
-                  onClick={() => copy(user.mail, 'email')}
-                  title={strings.PersonCard_CopyEmailTitle}
-                  aria-label={copied === 'email' ? strings.PersonCard_EmailCopiedAria : strings.PersonCard_CopyEmailTitle}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: t.subText, padding: '2px 4px' }}
-                >
-                  <Icon iconName={copied === 'email' ? 'CheckMark' : 'Copy'} />
-                </button>
+                {copyEmailButton}
               </div>
             )}
-            {user.businessPhones && user.businessPhones[0] && (
+            {!isListed('businessPhone') && user.businessPhones && user.businessPhones[0] && (
               <div className={styles.personCardField}>
                 <Icon iconName="Phone" className={styles.personCardFieldIcon} style={{ color: t.subText }} />
                 <a href={`tel:${user.businessPhones[0]}`} className={styles.personCardFieldText} style={{ color: t.subText }}>{user.businessPhones[0]}</a>
               </div>
             )}
-            {user.mobilePhone && (
+            {!isListed('mobilePhone') && user.mobilePhone && (
               <div className={styles.personCardField}>
                 <Icon iconName="CellPhone" className={styles.personCardFieldIcon} style={{ color: t.subText }} />
                 <a href={`tel:${user.mobilePhone}`} className={styles.personCardFieldText} style={{ color: t.subText }}>{user.mobilePhone}</a>
               </div>
             )}
-            {user.officeLocation && (
+            {!isListed('officeLocation') && user.officeLocation && (
               <div className={styles.personCardField}>
                 <Icon iconName="POI" className={styles.personCardFieldIcon} style={{ color: t.subText }} />
                 <span className={styles.personCardFieldText} style={{ color: t.subText }}>{user.officeLocation}</span>
               </div>
             )}
-            {enabledCardFields(customAttributes, 'orgChart').map(attr => {
+            {applyFieldOrder(enabledCardFields(customAttributes, 'orgChart'), fieldOrder).map(attr => {
               // Built-ins this card already shows in its own layout would appear twice;
               // the manager is the "Reports to" chain below when there is one
               if (PROFILE_CARD_BUILTIN_FIELDS.indexOf(attr.graphField) >= 0) return null;
@@ -173,6 +184,7 @@ export const PersonCard: React.FC<IPersonCardProps> = ({
                   {href
                     ? <span className={styles.personCardFieldText} style={{ color: t.subText }}>{attr.label}: <a href={href} className={styles.personCardFieldLink} style={{ color: t.accentText }}>{value}</a></span>
                     : <span className={styles.personCardFieldText} style={{ color: t.subText }}>{attr.label}: {value}</span>}
+                  {attr.graphField === 'mail' && copyEmailButton}
                 </div>
               );
             })}

@@ -24,6 +24,21 @@ const FEATURE_CUSTOM_ATTRIBUTES: ICustomAttributeConfig[] = [
   { id: 'demo-costcenter', graphField: 'extensionAttribute1', label: 'Cost Center', showInDirectory: false, showInOrgChart: true },
 ];
 
+// ?standard=1: the standard fields (department, office, email, phones) added to the field list above the
+// custom ones — what "+ Add standard fields" produces — with the profile card given its own order
+// (the Employee ID and email first). Used for the field-list editor screenshot.
+const STANDARD_CUSTOM_ATTRIBUTES: ICustomAttributeConfig[] = [
+  { id: 'demo-department', graphField: 'department',     label: 'Department',     showInDirectory: true,  showInOrgChart: false },
+  { id: 'demo-office',     graphField: 'officeLocation', label: 'Office',         showInDirectory: true,  showInOrgChart: true },
+  { id: 'demo-mail',       graphField: 'mail',           label: 'Email',          showInDirectory: true,  showInOrgChart: true },
+  { id: 'demo-bizphone',   graphField: 'businessPhone',  label: 'Business phone', showInDirectory: true,  showInOrgChart: true },
+  { id: 'demo-mobile',     graphField: 'mobilePhone',    label: 'Mobile',         showInDirectory: true,  showInOrgChart: true },
+  { id: 'demo-employeeid', graphField: 'employeeId',          label: 'Employee ID', showInDirectory: true,  showInOrgChart: true },
+  { id: 'demo-city',       graphField: 'city',                label: 'City',        showInDirectory: true,  showInOrgChart: false },
+  { id: 'demo-costcenter', graphField: 'extensionAttribute1', label: 'Cost Center', showInDirectory: false, showInOrgChart: true },
+];
+const STANDARD_PROFILE_ORDER: string[] = ['demo-employeeid', 'demo-mail', 'demo-office', 'demo-costcenter', 'demo-bizphone', 'demo-mobile'];
+
 // SharePoint normally registers the Fabric icon font glyphs for us; the demo
 // harness runs standalone, so without this every <Icon> renders as a blank
 // square. Font files are served locally (see webpack.demo.config.js) since
@@ -92,7 +107,10 @@ let showExternalBadge = true;
 let onReport: ((report: IExternalPeopleReport) => void) | undefined;
 // What the app shows; ?pane=attrs lets the real property pane editor change it live
 let liveCustomAttributes: ICustomAttributeConfig[] = p.get('pane') === 'attrs' && p.get('empty') === '1' ? []
+  : p.get('standard') === '1' ? STANDARD_CUSTOM_ATTRIBUTES
   : p.get('features') === '1' ? FEATURE_CUSTOM_ATTRIBUTES : DEMO_CUSTOM_ATTRIBUTES;
+// The profile card's own field order, when the admin turned on "Order the profile card separately"
+let liveProfileFieldOrder: string[] | undefined = p.get('standard') === '1' ? STANDARD_PROFILE_ORDER : undefined;
 
 function renderApp(): void {
   ReactDOM.render(
@@ -109,6 +127,7 @@ function renderApp(): void {
       theme={theme}
       accentColor={accentColor}
       customAttributes={liveCustomAttributes}
+      profileFieldOrder={liveProfileFieldOrder}
       externalPeople={externalPeople}
       externalPeopleCsvUrl={externalPeopleCsvUrl}
       onExternalPeopleStatus={report => { if (onReport) onReport(report); }}
@@ -119,6 +138,9 @@ function renderApp(): void {
       enableStats={true}
       enableDeptFilter={true}
       enableUserFilter={true}
+      allowPdfDownload={p.get('downloads') !== 'none'}
+      allowCsvDownload={p.get('downloads') !== 'none'}
+      allowImageDownload={p.get('downloads') !== 'none'}
       defaultZoom={defaultZoom}
       onSettingsSaved={() => { /* no-op in demo */ }}
     />,
@@ -186,19 +208,31 @@ if (p.get('pane') === 'attrs') {
   pane.style.cssText = 'position:fixed;top:0;right:0;bottom:0;width:380px;overflow:auto;background:#fff;' +
     'border-left:1px solid #edebe9;padding:16px;box-sizing:border-box;font-family:"Segoe UI",sans-serif;z-index:10;';
   const field = document.createElement('div');
+  // The "Order the profile card separately" control sits right under the field list, like in the real pane
+  const orderField = document.createElement('div');
   pane.appendChild(field);
+  pane.appendChild(orderField);
   document.body.appendChild(pane);
   (document.getElementById('root') as HTMLElement).style.marginRight = '380px';
   const webPart = new SmartOrgChartWebPart() as any;
-  webPart.properties = { customAttributes: liveCustomAttributes, useDemoData: true };
+  webPart.properties = { customAttributes: liveCustomAttributes, profileFieldOrder: liveProfileFieldOrder, useDemoData: true };
   webPart.context = { ...mockContext, instanceId: 'demo' };
   (window as any).__socWebPart = webPart;
+  const onOrderChange = (prop: string, value: string[]): void => {
+    if (prop !== 'profileFieldOrder') return;
+    webPart.properties.profileFieldOrder = value;
+    liveProfileFieldOrder = value;
+    renderApp();
+  };
   webPart._renderCustomAttributesField(field, (prop: string, value: ICustomAttributeConfig[]) => {
     if (prop !== 'customAttributes') return;
     webPart.properties.customAttributes = value;
     liveCustomAttributes = value;
     renderApp();
+    // Like SPFx re-rendering the pane's fields: calling onRender again re-syncs the existing DOM
+    webPart._renderProfileOrderField(orderField, onOrderChange);
   });
+  webPart._renderProfileOrderField(orderField, onOrderChange);
 }
 
 renderApp();
