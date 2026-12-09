@@ -445,6 +445,14 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
     this.setState({ userSettings: settings });
   }
 
+  // The reader's own Directory list columns; undefined puts everything back to the defaults
+  private _setListColumns = (listColumns: IUserSettings['listColumns']): void => {
+    const settings = { ...this.state.userSettings };
+    if (listColumns) settings.listColumns = listColumns; else delete settings.listColumns;
+    this._persistSettings(settings);
+    this.setState({ userSettings: settings });
+  }
+
   // The admin's fields minus any this reader switched off; the same array is returned while
   // neither input changed, so the views don't see a new list on every render.
   private _visibleAttributes(hidden: string[] | undefined): ICustomAttributeConfig[] {
@@ -588,6 +596,8 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
               accentColor={accentColor}
               customAttributes={this._visibleAttributes(userSettings.hiddenFields)}
               adoptedFields={this._adoptedFields()}
+              listColumns={userSettings.listColumns}
+              onListColumnsChange={this._setListColumns}
             />
           )}
 

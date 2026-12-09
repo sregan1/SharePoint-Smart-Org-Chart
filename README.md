@@ -21,6 +21,7 @@ A SharePoint Framework web part that gives any SharePoint Online page a searchab
 | **Real-time search** | Filters by name, title, email, department, office, phone, or any field shown on the cards as you type |
 | **A–Z filter** | Alphabet bar with a First Name / Last Name switch at its right end; Last Name also sorts the list by last name; your choice is remembered |
 | **Sortable list columns** | Click a list-view column heading to sort ascending, descending, or back to the default order |
+| **Your own list columns** | A **Columns** button in list view lets each reader hide, show and reorder the columns (name and chat stay put); saved per reader in the browser, with Reset to default |
 | **Department & office filters** | Dropdown filters appear automatically whenever more than one distinct value exists |
 | **Multi-select filters** | The department filter takes several values at once; fields marked **Filter by this field** get their own multi-select filter |
 | **Contact actions** | The **⋯** menu on each card/row: call in Teams, schedule a Teams meeting, download a vCard, open the Microsoft 365 profile |

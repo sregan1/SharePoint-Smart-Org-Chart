@@ -16,6 +16,14 @@ export interface ISmartOrgChartProps extends ISmartOrgChartWebPartProps {
   isTeams?: boolean;
 }
 
+/** A reader's own choice of Directory list columns (per browser): their order, and the ones they hid */
+export interface IListColumnsPref {
+  /** Column ids in the reader's order; columns not listed (added later by the admin) follow in default order */
+  order: string[];
+  /** Column ids the reader switched off */
+  hidden: string[];
+}
+
 export interface IUserSettings {
   alphabetFilterField: 'firstName' | 'lastName';
   cardSize: 'small' | 'medium' | 'large';
@@ -28,4 +36,6 @@ export interface IUserSettings {
   fontScale: number;
   /** IDs of admin-configured card fields this reader has switched off (per browser) */
   hiddenFields?: string[];
+  /** This reader's Directory list column order and visibility; absent means the default columns */
+  listColumns?: IListColumnsPref;
 }

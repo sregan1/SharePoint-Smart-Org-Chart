@@ -263,6 +263,12 @@ declare interface ISmartOrgChartWebPartStrings {
   Directory_ColumnPhone: string;
   Directory_ColumnReports: string;
   Directory_ColumnChat: string;
+  Directory_ColumnsButton: string;
+  Directory_ColumnsTitle: string;
+  Directory_ColumnsHint: string;
+  Directory_ColumnsReset: string;
+  Directory_ColumnsMoveUp: string;
+  Directory_ColumnsMoveDown: string;
   Directory_PrevPage: string;
   Directory_NextPage: string;
   Directory_PreviousPageAria: string;

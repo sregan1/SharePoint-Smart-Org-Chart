@@ -94,6 +94,16 @@ Toggle between the card grid and a compact list view using the view buttons abov
 
 ![Employee Directory in list view showing a compact single-row layout per person](screenshots/17-directory-list.png)
 
+**Choose and reorder the columns.** In list view a **Columns** button appears next to the view buttons. It opens a small panel with every column your admin has made available:
+
+- Untick a column to hide it — an easy way to avoid sideways scrolling.
+- Use the **▲ / ▼** buttons to move a column up or down; the list shows the columns from left to right.
+- **Reset to default** puts the columns back the way your admin set them.
+
+The **Name** column is always shown first and the chat button always last. Your choices are saved in this browser, apply only to you, and also clear when you use **Reset to Defaults** in [User Preferences](#6-user-preferences). If you hide the column the list is sorted by, the list goes back to its default order. Columns your admin adds later appear at the end of your list. The Excel/CSV download is not affected by which columns you hide.
+
+![The Columns panel open in list view, with Office hidden and Email moved up](screenshots/20-directory-columns.png)
+
 ### Card sizes
 
 Three card sizes are available in User Preferences:

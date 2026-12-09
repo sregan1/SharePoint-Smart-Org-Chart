@@ -5,12 +5,13 @@ import { SearchBox } from '@fluentui/react/lib/SearchBox';
 import { Dropdown, IDropdownOption } from '@fluentui/react/lib/Dropdown';
 import { IconButton } from '@fluentui/react/lib/Button';
 import { IContextualMenuProps } from '@fluentui/react/lib/ContextualMenu';
+import { Callout, DirectionalHint } from '@fluentui/react/lib/Callout';
 import { downloadVCard, profileUrl, teamsCallUrl, teamsMeetingUrl } from '../contactActions';
 import { IGraphUser, PresenceAvailability, ICustomAttributeConfig } from '../../../../services/GraphService';
 import { IEmployeeDirectoryProps } from './IEmployeeDirectoryProps';
 import { exportDirectoryToExcel } from '../../../../services/PdfExportService';
 import { EXTERNAL_BADGE, ExternalBadgeContext, PRESENCE_COLOR, PRESENCE_LABEL, getInitials } from '../personUtils';
-import { ICardFieldContext, enabledCardFields, getCardFieldHref, getCardFieldIcon, getCardFieldValue } from '../cardFields';
+import { ICardFieldContext, applyFieldOrder, enabledCardFields, getCardFieldHref, getCardFieldIcon, getCardFieldValue } from '../cardFields';
 import { getAccentCssVars } from '../colorUtils';
 import { formatString } from '../localeUtils';
 import * as strings from 'SmartOrgChartWebPartStrings';
@@ -148,6 +149,19 @@ interface IEmployeeDirectoryState {
   /** List view column the rows are sorted by ('' = the default order) */
   sortKey: string;
   sortDir: 'asc' | 'desc';
+  /** Whether the list "Columns" chooser is open */
+  columnsOpen: boolean;
+}
+
+/**
+ * A list view column the reader can show, hide or move. Ids are the same as the sort keys:
+ * jobTitle, department, office, email, phone, or attr:<configured field id>. The name column
+ * (always first) and the chat button (always last) are not part of this.
+ */
+interface IListColumn {
+  id: string;
+  label: string;
+  title?: string;
 }
 
 export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, IEmployeeDirectoryState> {
@@ -162,6 +176,7 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
   private _searchDebounce: number | null = null;
   private _containerRef = React.createRef<HTMLDivElement>();
   private _gridRef = React.createRef<HTMLDivElement>();
+  private _columnsBtnRef = React.createRef<HTMLButtonElement>();
 
   // Memoization — rebuilt only when their inputs change
   private _index: Map<string, IUserIndex> = new Map();
@@ -189,7 +204,7 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
       viewMode: readViewMode(props.instanceId),
       selectedDepartments: [], selectedOffice: '',
       fieldFilters: {},
-      sortKey: '', sortDir: 'asc',
+      sortKey: '', sortDir: 'asc', columnsOpen: false,
       ...readUrlState()
     };
   }
@@ -563,6 +578,152 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
     });
   }
 
+  /**
+   * Every list column the reader could show, in the reader's order: the fixed-slot fields (minus any
+   * the admin moved into the field list), then the configured fields. A saved order from an older
+   * configuration is applied loosely — ids that no longer exist are ignored and new ones follow.
+   */
+  private _getListColumns(): IListColumn[] {
+    const { showDepartment, showOffice, showEmail, showPhone } = this._fixedFieldFlags();
+    const columns: IListColumn[] = [{ id: 'jobTitle', label: strings.Directory_ColumnJobTitle }];
+    if (showDepartment) columns.push({ id: 'department', label: strings.Directory_ColumnDepartment });
+    if (showOffice) columns.push({ id: 'office', label: strings.Directory_ColumnOffice });
+    this._getDirectoryAttributes().forEach(attr => columns.push({ id: 'attr:' + attr.id, label: attr.label, title: attr.label }));
+    if (showEmail) columns.push({ id: 'email', label: strings.Directory_ColumnEmail });
+    if (showPhone) columns.push({ id: 'phone', label: strings.Directory_ColumnPhone });
+    const pref = this.props.listColumns;
+    return applyFieldOrder(columns, pref && pref.order);
+  }
+
+  private _getVisibleListColumns(): IListColumn[] {
+    const pref = this.props.listColumns;
+    const hidden = pref ? pref.hidden : [];
+    return this._getListColumns().filter(c => hidden.indexOf(c.id) < 0);
+  }
+
+  private _saveListColumns(order: string[], hidden: string[]): void {
+    if (this.props.onListColumnsChange) this.props.onListColumnsChange({ order, hidden });
+  }
+
+  private _toggleListColumn = (id: string, show: boolean): void => {
+    const pref = this.props.listColumns;
+    const hidden = (pref ? pref.hidden : []).filter(h => h !== id);
+    if (!show) hidden.push(id);
+    this._saveListColumns(this._getListColumns().map(c => c.id), hidden);
+    // Don't leave the list sorted by a column that is no longer shown
+    if (!show && this.state.sortKey === id) this.setState({ sortKey: '', sortDir: 'asc' });
+  }
+
+  private _moveListColumn = (id: string, delta: -1 | 1): void => {
+    const ids = this._getListColumns().map(c => c.id);
+    const from = ids.indexOf(id);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= ids.length) return;
+    ids[from] = ids[to];
+    ids[to] = id;
+    const pref = this.props.listColumns;
+    this._saveListColumns(ids, pref ? pref.hidden : []);
+  }
+
+  private _resetListColumns = (): void => {
+    if (this.props.onListColumnsChange) this.props.onListColumnsChange(undefined);
+  }
+
+  private _toggleColumnsMenu = (): void => {
+    this.setState(prev => ({ columnsOpen: !prev.columnsOpen }));
+  }
+
+  /** The "Columns" popover: show/hide and reorder the list columns. Saved per reader in this browser. */
+  private _renderColumnsMenu(): React.ReactElement | null {
+    if (!this.state.columnsOpen) return null;
+    const columns = this._getListColumns();
+    const hidden = this.props.listColumns ? this.props.listColumns.hidden : [];
+    const moveBtn = (glyph: string, label: string, disabled: boolean, onClick: () => void): React.ReactElement => (
+      <button
+        type="button" onClick={onClick} disabled={disabled} title={label} aria-label={label}
+        style={{ width: 26, height: 26, border: '1px solid #c8c6c4', borderRadius: 2, background: '#fff', fontSize: 11, lineHeight: 1,
+                 color: '#605e5c', opacity: disabled ? 0.4 : 1, cursor: disabled ? 'default' : 'pointer' }}
+      >{glyph}</button>
+    );
+    return (
+      <Callout
+        target={this._columnsBtnRef.current}
+        onDismiss={() => this.setState({ columnsOpen: false })}
+        directionalHint={DirectionalHint.bottomRightEdge}
+        setInitialFocus
+        role="dialog"
+        ariaLabel={strings.Directory_ColumnsTitle}
+      >
+        <div style={{ padding: 12, minWidth: 260, maxWidth: 340, fontFamily: 'inherit', color: '#323130' }}>
+          <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>{strings.Directory_ColumnsTitle}</div>
+          <div style={{ fontSize: 12, color: '#605e5c', marginBottom: 8 }}>{strings.Directory_ColumnsHint}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {columns.map((c, i) => (
+              <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 6, border: '1px solid #edebe9', borderRadius: 4, padding: '4px 8px' }}>
+                <label style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={hidden.indexOf(c.id) < 0} onChange={e => this._toggleListColumn(c.id, e.target.checked)} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.label}</span>
+                </label>
+                {moveBtn('▲', formatString(strings.Directory_ColumnsMoveUp, { name: c.label }), i === 0, () => this._moveListColumn(c.id, -1))}
+                {moveBtn('▼', formatString(strings.Directory_ColumnsMoveDown, { name: c.label }), i === columns.length - 1, () => this._moveListColumn(c.id, 1))}
+              </div>
+            ))}
+          </div>
+          <button
+            type="button" onClick={this._resetListColumns} disabled={!this.props.listColumns}
+            style={{ display: 'block', margin: '10px 0 0', padding: 0, border: 0, background: 'none', fontSize: 13, color: '#0078d4',
+                     textDecoration: this.props.listColumns ? 'underline' : 'none', opacity: this.props.listColumns ? 1 : 0.5,
+                     cursor: this.props.listColumns ? 'pointer' : 'default' }}
+          >{strings.Directory_ColumnsReset}</button>
+        </div>
+      </Callout>
+    );
+  }
+
+  /** One list cell for a column id (see IListColumn). */
+  private _renderListCell(id: string, user: IGraphUser): React.ReactElement {
+    switch (id) {
+      case 'jobTitle':
+        return <td className={styles.listTd}><span className={styles.listCell}>{user.jobTitle || '—'}</span></td>;
+      case 'department':
+        return <td className={styles.listTd}><span className={styles.listCell}>{user.department || '—'}</span></td>;
+      case 'office':
+        return <td className={styles.listTd}><span className={styles.listCell}>{user.officeLocation || '—'}</span></td>;
+      case 'email':
+        return (
+          <td className={styles.listTd}>
+            {user.mail
+              ? <a href={`mailto:${user.mail}`} className={styles.listLink}>{user.mail}</a>
+              : <span className={styles.listCell}>—</span>}
+          </td>
+        );
+      case 'phone': {
+        const phone = this._getPhone(user);
+        return (
+          <td className={styles.listTd}>
+            {phone
+              ? <a href={`tel:${phone}`} className={styles.listLink}>{phone}</a>
+              : <span className={styles.listCell}>—</span>}
+          </td>
+        );
+      }
+      default: {
+        const attr = this._getDirectoryAttributes().filter(a => 'attr:' + a.id === id)[0];
+        const value = attr ? this._getFieldValue(user, attr) : '';
+        const href = attr ? this._fieldHref(attr, value) : undefined;
+        return (
+          <td className={styles.listTd}>
+            {value
+              ? (href
+                ? <a href={href} className={styles.listLink}>{value}</a>
+                : <span className={styles.listCustomAttrCell} title={value}>{value}</span>)
+              : <span className={styles.listCell}>—</span>}
+          </td>
+        );
+      }
+    }
+  }
+
   /** A sortable list column header. */
   private _renderSortableTh(key: string, label: string, title?: string): React.ReactElement {
     const { sortKey, sortDir } = this.state;
@@ -620,7 +781,7 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
 
   private _setViewMode = (mode: ViewMode): void => {
     try { localStorage.setItem(viewModeKey(this.props.instanceId), mode); } catch { /* ignore */ }
-    this.setState({ viewMode: mode });
+    this.setState({ viewMode: mode, columnsOpen: false });
   }
 
   private _goToPage = (page: number): void => {
@@ -815,8 +976,8 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
   }
 
   private _renderListView(paged: IGraphUser[]): React.ReactElement {
-    const { showEmail, showPhone, showDepartment, showOffice } = this._fixedFieldFlags();
-    const dirAttrs = this._getDirectoryAttributes();
+    // The columns between the (always shown) name and chat button: the defaults, or the reader's own choice
+    const columns = this._getVisibleListColumns();
 
     return (
       <div className={styles.listScroll}>
@@ -824,20 +985,14 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
         <thead>
           <tr className={styles.listHead}>
             {this._renderSortableTh('name', strings.Directory_ColumnName)}
-            {this._renderSortableTh('jobTitle', strings.Directory_ColumnJobTitle)}
-            {showDepartment && this._renderSortableTh('department', strings.Directory_ColumnDepartment)}
-            {showOffice && this._renderSortableTh('office', strings.Directory_ColumnOffice)}
-            {dirAttrs.map(attr => (
-              <React.Fragment key={attr.id}>{this._renderSortableTh('attr:' + attr.id, attr.label, attr.label)}</React.Fragment>
+            {columns.map(c => (
+              <React.Fragment key={c.id}>{this._renderSortableTh(c.id, c.label, c.title)}</React.Fragment>
             ))}
-            {showEmail && this._renderSortableTh('email', strings.Directory_ColumnEmail)}
-            {showPhone && this._renderSortableTh('phone', strings.Directory_ColumnPhone)}
             <th scope="col" className={styles.listTh}><span className={styles.srOnly}>{strings.Directory_ColumnChat}</span></th>
           </tr>
         </thead>
         <tbody>
           {paged.map(user => {
-            const phone = this._getPhone(user);
             return (
               <tr key={user.id} className={styles.listRow}>
                 <td className={styles.listTd}>
@@ -858,36 +1013,9 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
                     )}
                   </div>
                 </td>
-                <td className={styles.listTd}><span className={styles.listCell}>{user.jobTitle || '—'}</span></td>
-                {showDepartment && <td className={styles.listTd}><span className={styles.listCell}>{user.department || '—'}</span></td>}
-                {showOffice && <td className={styles.listTd}><span className={styles.listCell}>{user.officeLocation || '—'}</span></td>}
-                {dirAttrs.map(attr => {
-                  const value = this._getFieldValue(user, attr);
-                  const href = this._fieldHref(attr, value);
-                  return (
-                    <td className={styles.listTd} key={attr.id}>
-                      {value
-                        ? (href
-                          ? <a href={href} className={styles.listLink}>{value}</a>
-                          : <span className={styles.listCustomAttrCell} title={value}>{value}</span>)
-                        : <span className={styles.listCell}>—</span>}
-                    </td>
-                  );
-                })}
-                {showEmail && (
-                  <td className={styles.listTd}>
-                    {user.mail
-                      ? <a href={`mailto:${user.mail}`} className={styles.listLink}>{user.mail}</a>
-                      : <span className={styles.listCell}>—</span>}
-                  </td>
-                )}
-                {showPhone && (
-                  <td className={styles.listTd}>
-                    {phone
-                      ? <a href={`tel:${phone}`} className={styles.listLink}>{phone}</a>
-                      : <span className={styles.listCell}>—</span>}
-                  </td>
-                )}
+                {columns.map(c => (
+                  <React.Fragment key={c.id}>{this._renderListCell(c.id, user)}</React.Fragment>
+                ))}
                 <td className={styles.listTd}>
                   {user.mail && (
                     <a
@@ -1062,6 +1190,23 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
               <span>{strings.Directory_ExportCsvButton}</span>
             </button>
           )}
+
+          {/* List view only: choose and reorder the columns (saved for this reader) */}
+          {viewMode === 'list' && (
+            <button
+              ref={this._columnsBtnRef}
+              type="button"
+              className={styles.exportExcelBtn}
+              onClick={this._toggleColumnsMenu}
+              aria-haspopup="dialog"
+              aria-expanded={this.state.columnsOpen}
+              title={strings.Directory_ColumnsTitle}
+            >
+              <Icon iconName="ColumnOptions" aria-hidden="true" />
+              <span>{strings.Directory_ColumnsButton}</span>
+            </button>
+          )}
+          {viewMode === 'list' && this._renderColumnsMenu()}
 
           <div className={styles.viewToggle} role="group" aria-label={strings.Directory_ViewModeAria}>
             <button

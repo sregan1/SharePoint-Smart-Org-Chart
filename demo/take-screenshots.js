@@ -289,6 +289,35 @@ async function clickAndWait(page, selector, ms = 600) {
     await wait(600);
     await screenshot(page, '17-directory-list.png');
 
+    // ── 20 List view column chooser ───────────────────────────────────────────
+    // Still on the list view from step 17: open the Columns chooser with Office switched off and
+    // Email moved up, then put everything back so nothing leaks into the later shots.
+    if (wanted('20-directory-columns.png')) {
+      const clickByText = (sel, test) => page.evaluate((s, t) => {
+        const el = [...document.querySelectorAll(s)].find(e => e.innerText.trim().toLowerCase().endsWith(t));
+        if (el) el.click();
+      }, sel, test);
+      await clickByText('button', 'columns');
+      await page.waitForSelector('[role="dialog"]');
+      await wait(300);
+      await page.evaluate(() => {
+        const office = [...document.querySelectorAll('[role="dialog"] label')].find(l => l.innerText.trim().toLowerCase() === 'office');
+        if (office) office.querySelector('input').click();
+      });
+      await wait(200);
+      for (let i = 0; i < 2; i++) {
+        await page.evaluate(() => {
+          const up = document.querySelector('[role="dialog"] button[aria-label^="Move Email up"]');
+          if (up) up.click();
+        });
+        await wait(200);
+      }
+      await screenshot(page, '20-directory-columns.png');
+      await clickByText('[role="dialog"] button', 'reset to default');
+      await wait(300);
+      await page.keyboard.press('Escape');
+    }
+
     // ── 18 Org Chart horizontal (Left to Right) tree ─────────────────────────
     await goAndWait(page, '/?view=orgchart&layout=horizontal&levels=3', 3000);
     await screenshot(page, '18-orgchart-horizontal.png');

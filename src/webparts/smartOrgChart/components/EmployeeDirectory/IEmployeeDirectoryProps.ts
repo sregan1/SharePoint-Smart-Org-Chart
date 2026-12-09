@@ -1,5 +1,5 @@
 import { GraphService, ICustomAttributeConfig } from '../../../../services/GraphService';
-import { OrgChartTheme } from '../ISmartOrgChartProps';
+import { IListColumnsPref, OrgChartTheme } from '../ISmartOrgChartProps';
 import { IAdoptedStandardFields } from '../cardFields';
 
 export interface IEmployeeDirectoryProps {
@@ -24,6 +24,10 @@ export interface IEmployeeDirectoryProps {
    * showPhone / showDepartment / showOffice no longer apply to them.
    */
   adoptedFields?: IAdoptedStandardFields;
+  /** The reader's own list-view column order and hidden columns (undefined = defaults) */
+  listColumns?: IListColumnsPref;
+  /** Called when the reader changes their list columns; undefined resets to the defaults */
+  onListColumnsChange?: (pref: IListColumnsPref | undefined) => void;
   /** Web part instance ID — scopes localStorage state so instances on different pages don't clash */
   instanceId: string;
 }
