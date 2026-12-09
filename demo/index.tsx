@@ -17,6 +17,13 @@ const DEMO_CUSTOM_ATTRIBUTES: ICustomAttributeConfig[] = [
   { id: 'demo-costcenter', graphField: 'extensionAttribute1',  label: 'Cost Center', showInDirectory: false, showInOrgChart: true  },
 ];
 
+// ?features=1: City becomes a Directory filter and Cost Center / Employee ID show on chart cards
+const FEATURE_CUSTOM_ATTRIBUTES: ICustomAttributeConfig[] = [
+  { id: 'demo-employeeid', graphField: 'employeeId',         label: 'Employee ID', showInDirectory: true,  showInOrgChart: true,  showOnChartCards: true },
+  { id: 'demo-city',       graphField: 'city',               label: 'City',        showInDirectory: true,  showInOrgChart: false, filterable: true },
+  { id: 'demo-costcenter', graphField: 'extensionAttribute1', label: 'Cost Center', showInDirectory: false, showInOrgChart: true },
+];
+
 // SharePoint normally registers the Fabric icon font glyphs for us; the demo
 // harness runs standalone, so without this every <Icon> renders as a blank
 // square. Font files are served locally (see webpack.demo.config.js) since
@@ -51,7 +58,8 @@ try {
 
 const mockContext = {
   pageContext: {
-    user: { email: 'demo@contoso.com' },
+    // ?me=<email> signs the demo in as a mock user (My team / My manager need someone in the directory)
+    user: { email: p.get('me') || 'demo@contoso.com' },
     web: { absoluteUrl: 'https://contoso.sharepoint.com/sites/demo' },
   },
   spHttpClient: {},
@@ -82,13 +90,16 @@ let externalPeople: IExternalPersonConfig[] = showPane ? loadDemoExternalPeople(
 let externalPeopleCsvUrl = p.get('csv') === '1' ? DEMO_EXTERNAL_CSV_URL : '';
 let showExternalBadge = true;
 let onReport: ((report: IExternalPeopleReport) => void) | undefined;
+// What the app shows; ?pane=attrs lets the real property pane editor change it live
+let liveCustomAttributes: ICustomAttributeConfig[] = p.get('pane') === 'attrs' && p.get('empty') === '1' ? []
+  : p.get('features') === '1' ? FEATURE_CUSTOM_ATTRIBUTES : DEMO_CUSTOM_ATTRIBUTES;
 
 function renderApp(): void {
   ReactDOM.render(
     <SmartOrgChart
       context={mockContext}
       defaultView={view}
-      topLevelUser="a.chen@contoso.com"
+      topLevelUser={p.get("top") || "a.chen@contoso.com"}
       levelsBelow={levelsBelow}
       pageSize={50}
       useDemoData={true}
@@ -97,7 +108,7 @@ function renderApp(): void {
       logoUrl=""
       theme={theme}
       accentColor={accentColor}
-      customAttributes={DEMO_CUSTOM_ATTRIBUTES}
+      customAttributes={liveCustomAttributes}
       externalPeople={externalPeople}
       externalPeopleCsvUrl={externalPeopleCsvUrl}
       onExternalPeopleStatus={report => { if (onReport) onReport(report); }}
@@ -166,6 +177,28 @@ if (showPane) {
     webPart._renderExternalCsvField(csvField, onCsvChange);
     webPart._renderExternalPeopleField(field, onPeopleChange);
   };
+}
+
+// ?pane=attrs shows the web part's real Custom Attributes editor and applies its changes to the app live
+// (?empty=1 starts with no fields). The web part is exposed as window.__socWebPart for the browser tests.
+if (p.get('pane') === 'attrs') {
+  const pane = document.createElement('aside');
+  pane.style.cssText = 'position:fixed;top:0;right:0;bottom:0;width:380px;overflow:auto;background:#fff;' +
+    'border-left:1px solid #edebe9;padding:16px;box-sizing:border-box;font-family:"Segoe UI",sans-serif;z-index:10;';
+  const field = document.createElement('div');
+  pane.appendChild(field);
+  document.body.appendChild(pane);
+  (document.getElementById('root') as HTMLElement).style.marginRight = '380px';
+  const webPart = new SmartOrgChartWebPart() as any;
+  webPart.properties = { customAttributes: liveCustomAttributes, useDemoData: true };
+  webPart.context = { ...mockContext, instanceId: 'demo' };
+  (window as any).__socWebPart = webPart;
+  webPart._renderCustomAttributesField(field, (prop: string, value: ICustomAttributeConfig[]) => {
+    if (prop !== 'customAttributes') return;
+    webPart.properties.customAttributes = value;
+    liveCustomAttributes = value;
+    renderApp();
+  });
 }
 
 renderApp();

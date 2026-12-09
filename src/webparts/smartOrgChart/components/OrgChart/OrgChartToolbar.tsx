@@ -38,6 +38,8 @@ export interface IOrgChartToolbarProps {
   appliedQuery: string;
   matchCount: number;
   searchResults: IGraphUser[];
+  /** How many more people match than the dropdown lists (0 = it shows them all) */
+  searchMoreCount?: number;
   showSearchResults: boolean;
   searchActiveIndex: number;
   onSearchChange: (e?: React.ChangeEvent<HTMLInputElement>, value?: string) => void;
@@ -83,8 +85,10 @@ export interface IOrgChartToolbarProps {
   onToggleUserFilterPanel: () => void;
   onToggleUserFilter: (key: UserFilterKey) => void;
 
-  onExportPdf: () => void;
+  onExportPdf?: () => void;   // omitted where the print-based PDF export isn't available
   onExportCsv: () => void;
+  onExportPng: () => void;
+  onExportSvg: () => void;
 
   rootPickerRef: React.RefObject<HTMLDivElement>;
   runtimeRootUser: IGraphUser | null;
@@ -169,6 +173,12 @@ export const OrgChartToolbar: React.FC<IOrgChartToolbarProps> = (p) => {
                 </span>
               </div>
             ))}
+            {!!p.searchMoreCount && p.searchMoreCount > 0 && (
+              // Not selectable — a disabled option, so it is still a valid child of the listbox
+              <div role="option" aria-disabled="true" aria-selected="false" className={styles.searchResultMore}>
+                {formatString(strings.Chart_SearchMoreResults, { count: p.searchMoreCount })}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -323,11 +333,19 @@ export const OrgChartToolbar: React.FC<IOrgChartToolbarProps> = (p) => {
       )}
 
       {/* Export PDF / CSV */}
-      <button className={styles.iconToolBtn} onClick={p.onExportPdf} title={strings.Chart_DownloadPdfTitle} aria-label={strings.Chart_DownloadPdfTitle}>
-        <Icon iconName="PDF" />
-      </button>
+      {p.onExportPdf && (
+        <button className={styles.iconToolBtn} onClick={p.onExportPdf} title={strings.Chart_DownloadPdfTitle} aria-label={strings.Chart_DownloadPdfTitle}>
+          <Icon iconName="PDF" />
+        </button>
+      )}
       <button className={styles.iconToolBtn} onClick={p.onExportCsv} title={strings.Chart_DownloadCsvTitle} aria-label={strings.Chart_DownloadCsvTitle}>
         <Icon iconName="ExcelDocument" />
+      </button>
+      <button className={styles.iconToolBtn} onClick={p.onExportPng} title={strings.Chart_DownloadPngTitle} aria-label={strings.Chart_DownloadPngTitle}>
+        <Icon iconName="Photo2" />
+      </button>
+      <button className={styles.iconToolBtn} onClick={p.onExportSvg} title={strings.Chart_DownloadSvgTitle} aria-label={strings.Chart_DownloadSvgTitle}>
+        <Icon iconName="SVGLogo" />
       </button>
 
       {/* Root picker — "View from person…" */}

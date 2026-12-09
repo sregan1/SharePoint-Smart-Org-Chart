@@ -3,6 +3,7 @@ import { Icon } from '@fluentui/react/lib/Icon';
 import { FocusTrapZone } from '@fluentui/react/lib/FocusTrapZone';
 import { ICustomAttributeConfig, IGraphUser, PresenceAvailability } from '../../../../services/GraphService';
 import { EXTERNAL_BADGE, ExternalBadgeContext, PRESENCE_COLOR, PRESENCE_LABEL, getInitials } from '../personUtils';
+import { PROFILE_CARD_BUILTIN_FIELDS, enabledCardFields, getCardFieldHref, getCardFieldIcon, getCardFieldValue } from '../cardFields';
 import { OrgChartTheme, getThemeTokens } from './orgTheme';
 import { dedupeUsers } from './orgTreeUtils';
 import { formatString } from '../localeUtils';
@@ -158,13 +159,20 @@ export const PersonCard: React.FC<IPersonCardProps> = ({
                 <span className={styles.personCardFieldText} style={{ color: t.subText }}>{user.officeLocation}</span>
               </div>
             )}
-            {customAttributes.filter(attr => attr.showInOrgChart).map(attr => {
-              const value = user.customAttributes?.[attr.graphField];
+            {enabledCardFields(customAttributes, 'orgChart').map(attr => {
+              // Built-ins this card already shows in its own layout would appear twice;
+              // the manager is the "Reports to" chain below when there is one
+              if (PROFILE_CARD_BUILTIN_FIELDS.indexOf(attr.graphField) >= 0) return null;
+              if (attr.graphField === 'manager' && chain.length > 0) return null;
+              const value = getCardFieldValue(user, attr.graphField, { managerName: chain.length > 0 ? chain[chain.length - 1].displayName : undefined });
               if (!value) return null;
+              const href = getCardFieldHref(attr.graphField, value);
               return (
                 <div className={styles.personCardField} key={attr.id} title={attr.label}>
-                  <Icon iconName="Tag" className={styles.personCardFieldIcon} style={{ color: t.subText }} />
-                  <span className={styles.personCardFieldText} style={{ color: t.subText }}>{attr.label}: {value}</span>
+                  <Icon iconName={getCardFieldIcon(attr.graphField)} className={styles.personCardFieldIcon} style={{ color: t.subText }} />
+                  {href
+                    ? <span className={styles.personCardFieldText} style={{ color: t.subText }}>{attr.label}: <a href={href} className={styles.personCardFieldLink} style={{ color: t.accentText }}>{value}</a></span>
+                    : <span className={styles.personCardFieldText} style={{ color: t.subText }}>{attr.label}: {value}</span>}
                 </div>
               );
             })}

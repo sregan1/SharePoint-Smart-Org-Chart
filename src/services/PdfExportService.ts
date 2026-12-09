@@ -4,8 +4,8 @@ import * as strings from 'SmartOrgChartWebPartStrings';
 
 /* ── Shared download / CSV helpers ── */
 
-function downloadBlob(content: string, filename: string, mime: string): void {
-  const blob = new Blob([content], { type: mime });
+export function downloadBlob(content: string | Blob, filename: string, mime: string): void {
+  const blob = typeof content === 'string' ? new Blob([content], { type: mime }) : content;
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -40,6 +40,8 @@ export interface IDirectoryExportOptions {
   showPhone: boolean;
   showDepartment: boolean;
   showOffice: boolean;
+  /** Extra columns appended after the standard ones — the Directory's configured fields, in the admin's order. */
+  extraColumns?: Array<{ label: string; get: (u: IGraphUser) => string }>;
 }
 
 const BASE_STYLES = `
@@ -77,6 +79,8 @@ export function exportDirectoryToExcel(users: IGraphUser[], opts: IDirectoryExpo
   if (opts.showOffice)     cols.push({ label: strings.Export_ColumnOffice,     get: u => u.officeLocation || '' });
   if (opts.showEmail)      cols.push({ label: strings.Export_ColumnEmail,      get: u => u.mail || '' });
   if (opts.showPhone)      cols.push({ label: strings.Export_ColumnPhone,      get: u => u.mobilePhone || (u.businessPhones && u.businessPhones[0]) || '' });
+  // What the cards/columns show beyond the standard fields (manager, mobile, cost center, ...)
+  (opts.extraColumns || []).forEach(c => cols.push(c));
 
   const lines = [
     csvRow(cols.map(c => c.label)),

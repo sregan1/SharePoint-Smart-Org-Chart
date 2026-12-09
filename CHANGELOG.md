@@ -4,6 +4,46 @@ All notable changes to Smart Org Chart are documented here.
 
 ---
 
+## [1.6.0] — 2026-12-08
+
+### Added
+- **Clearer settings** — the property pane now opens on General and Additional Card Fields, with a start-here hint; card-field options are labeled "Show on profile card (Org Chart)" and "Show on tree cards (max 3)" (the 4th is disabled with a reason), each field shows a one-line "Shown on: ..." summary, and long lists open collapsed. Readers can switch individual configured fields off, and reset all preferences, in the Preferences panel.
+- **Test harness** — ten suites (`npm test`, parallel, one demo build) cover the Directory, Org Chart, property pane editor, web part host, services, CSV reader and all 30 locale files.
+- **Configurable, orderable card fields** — the Custom Attributes list now has a field picker (built-in fields, Entra ID attributes, extension attributes) and ▲/▼ buttons to set the order. New built-in fields: manager, mobile, business phone, department, office, email, username, and direct report count. They work with every data source, appear on Directory cards and list columns, and the Directory search and Excel/CSV export include them. Up to 20 fields.
+- **Hide accounts without a license** — a User Filters option (Graph API) that hides rooms, shared mailboxes, and service accounts. On for newly added web parts; existing pages are unchanged.
+- **Sortable Directory list columns** — click a column header to sort ascending, descending, or back to the default order.
+- **Microsoft Teams support** — the part follows Teams (and dark SharePoint section) themes, has Teams app icons, and hides the print-based PDF button in Teams. See the README's Microsoft Teams section.
+- **Multi-select department filter**, plus multi-select filters for any configured field marked **Filter by this field**.
+- **Shareable Directory links** — search, letter, filters and page are kept in the page URL (`socq`, `socl`, `socd`, `soco`, `socp`, `socf_<id>`). Assumes one Directory per page.
+- **Contact actions** on Directory cards and list rows — call in Teams, schedule a Teams meeting, download a vCard, and open the Microsoft 365 profile.
+- **PNG and SVG export** of the org chart (drawn from the visible tree; initials instead of photos), and a **minimap** that appears when the chart is larger than the view; click or drag it to move.
+- **Fields on org chart cards** — mark a field **Show on chart cards** to add it as an extra line on each card (first three are used).
+- Translated the new strings in all 29 non-English locales.
+- **Warning when the directory is incomplete** — a bar appears if a very large tenant exceeds the people-search paging limit.
+- **Property pane validation** for the logo URL and the dotted-line attribute.
+- **CI build** on pull requests, and the release workflow now fails if the tag doesn't match `package.json` and `package-solution.json`.
+
+- **Reader preferences for card fields** — the Preferences panel has a switch for each configured field and a **Reset to Defaults** button.
+- **Top-Level User saved from the setup form** — when an editor picks the root in the org chart's first-run form, it is stored in the web part settings (edit mode only). Turning on Use Demo Data, or loading a part that already has it on, fills in the sample CEO when the field is empty.
+
+### Changed
+- The Directory search now also matches office, phone numbers, username, and the values of the configured fields; the org chart search matches office and phone.
+- The Org Chart profile card shows built-in fields it doesn't already display, and follows the configured order.
+- The cached directory is now kept per signed-in user and per data source, so people sharing a browser profile never see each other's data, and Search data is not reused after Graph consent is granted.
+- Directory presence polling pauses while the browser tab is hidden. Org chart photos load lazily, so Expand All no longer requests every photo at once.
+- Faster large-tenant loads: batched presence lookups, parallel unlicensed-user lookups, a shared name collator, and an iterative report count.
+- The org chart search dropdown says how many more people match when it is capped; presence dots in the tree have a text alternative; Large Directory cards fit phone-width screens.
+
+### Fixed
+- Turning on Use Demo Data while a real Top-Level User was saved showed a "user not found" error; the org chart now shows the sample CEO instead and keeps your saved value for when demo is turned off.
+- Refreshing the data while presence was loading could write stale results into the new data, and the manager and direct-report fields went blank during a refresh.
+- A saved web part with more than 20 configured fields rendered all of them.
+- Open property pane fields now clean up their timers when the web part is removed.
+- Hire dates show as a readable date instead of a raw timestamp.
+- README: PDF export opens the print dialog (not a download); `Presence.Read.All` is optional; Search-mode limitations are listed.
+
+---
+
 ## [1.5.2] — 2026-11-05
 
 ### Fixed

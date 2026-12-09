@@ -1,7 +1,9 @@
 import * as React from 'react';
 import * as ReactDom from 'react-dom';
-import { Version } from '@microsoft/sp-core-library';
+import { Version, DisplayMode } from '@microsoft/sp-core-library';
 import { BaseClientSideWebPart } from '@microsoft/sp-webpart-base';
+// Type-only: erased at compile time, so sp-component-base is not a runtime import
+import type { IReadonlyTheme } from '@microsoft/sp-component-base';
 import {
   IPropertyPaneConfiguration,
   IPropertyPaneCustomFieldProps,
@@ -18,10 +20,11 @@ import {
 import { SmartOrgChart } from './components/SmartOrgChart';
 import { ISmartOrgChartProps, OrgChartTheme } from './components/ISmartOrgChartProps';
 import { DEMO_CEO_EMAIL } from '../../services/MockGraphService';
-import { ICustomAttributeConfig, IExternalPersonConfig, isValidCustomAttributeField } from '../../services/GraphService';
+import { BUILTIN_CARD_FIELDS, CUSTOM_ATTRIBUTE_ALLOWED_FIELDS, ICustomAttributeConfig, IExternalPersonConfig, isExtensionAttributeField, isValidCustomAttributeField } from '../../services/GraphService';
 import { IExternalPeopleReport, CSV_PERSON_ID_PREFIX } from '../../services/ExternalPeopleCsvService';
 import { DEFAULT_ACCENT, normalizeHex, hexToRgb, rgbToHex, contrastRatio, getContrastText, ensureReadable } from './components/colorUtils';
 import { formatString } from './components/localeUtils';
+import { MAX_CHART_CARD_FIELDS } from './components/cardFields';
 import * as strings from 'SmartOrgChartWebPartStrings';
 
 type ChangeCallback = ((targetProperty?: string, newValue?: any) => void) | undefined;
@@ -43,7 +46,7 @@ const PANE_STRUCTURE_PROPS = ['theme', 'useDemoData'];
 
 // Cap on admin-configured custom attributes — keeps the pane usable and bounds
 // the extra columns/fields the Directory and Org Chart would otherwise render.
-const MAX_CUSTOM_ATTRIBUTES = 10;
+const MAX_CUSTOM_ATTRIBUTES = 20;
 
 // How long the CSV link field waits after the last keystroke before applying it
 const CSV_TYPING_PAUSE_MS = 700;
@@ -89,6 +92,7 @@ export interface ISmartOrgChartWebPartProps {
   hideDisabledAccounts: boolean;
   hideNoJobTitle: boolean;
   hideNoDepartment: boolean;
+  onlyLicensedUsers: boolean;
 }
 
 export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOrgChartWebPartProps> {
@@ -96,7 +100,13 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
   // onInit has run, while this.properties/this.context are not yet usable.
   // Any future onThemeChanged override must also return early until this is set.
   private _isInitialized = false;
-  private _customFields: WeakMap<HTMLElement, ICustomFieldHandle> = new WeakMap();
+  // Latest SharePoint/Teams theme variant. Stored by onThemeChanged, which SPFx
+  // calls BEFORE onInit — so that hook may only store it, never render.
+  private _themeVariant: IReadonlyTheme | undefined;
+  // A Map (not a WeakMap) so onDispose can dispose every open field — pending
+  // timers included — if the web part goes away while the pane is open. Entries
+  // are removed by _disposeCustomField when SPFx disposes the field itself.
+  private _customFields: Map<HTMLElement, ICustomFieldHandle> = new Map();
   // How external people resolved in the chart; shown in the property pane
   private _externalReport: IExternalPeopleReport | undefined;
 
@@ -122,8 +132,12 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
     // Data source default
     if (p.dataSource  === undefined) p.dataSource  = 'auto';
     if (p.dottedLineAttribute === undefined) p.dottedLineAttribute = '';
-    if (p.customAttributes    === undefined) p.customAttributes    = [];
-    if (p.externalPeople      === undefined) p.externalPeople      = [];
+    if (!Array.isArray(p.customAttributes)) p.customAttributes = [];
+    // The cap is otherwise only enforced by the Add button, so a saved or imported
+    // instance with more would render every one of them. Entries with an invalid
+    // field stay (the pane flags them); they render nothing and are never fetched.
+    if (p.customAttributes.length > MAX_CUSTOM_ATTRIBUTES) p.customAttributes = p.customAttributes.slice(0, MAX_CUSTOM_ATTRIBUTES);
+    if (p.externalPeople     === undefined) p.externalPeople      = [];
     if (p.externalPeopleCsvUrl === undefined) p.externalPeopleCsvUrl = '';
     if (p.showExternalBadge   === undefined) p.showExternalBadge   = true;
     // User filter defaults
@@ -133,7 +147,11 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
     if (p.hideDisabledAccounts   === undefined) p.hideDisabledAccounts   = true;
     if (p.hideNoJobTitle         === undefined) p.hideNoJobTitle         = false;
     if (p.hideNoDepartment       === undefined) p.hideNoDepartment       = false;
+    // Off for instances saved before this option existed (their directory must not change
+    // on upgrade); the manifest turns it on for newly added web parts
+    if (p.onlyLicensedUsers      === undefined) p.onlyLicensedUsers      = false;
     await super.onInit();
+    if (p.useDemoData && !p.topLevelUser) p.topLevelUser = DEMO_CEO_EMAIL;
     this._isInitialized = true;
   }
 
@@ -150,6 +168,15 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
     if (PANE_STRUCTURE_PROPS.indexOf(propertyPath) >= 0) {
       this.context.propertyPane.refresh();
     }
+  }
+
+  // Follows a dark SharePoint section or a Teams dark/contrast theme. SPFx raises the
+  // first change before onInit, when this.properties/this.context aren't usable yet:
+  // store the theme and stop — SPFx renders once onInit resolves, using it.
+  protected onThemeChanged(theme: IReadonlyTheme | undefined): void {
+    this._themeVariant = theme;
+    if (!this._isInitialized) return;
+    this.render();
   }
 
   public render(): void {
@@ -183,12 +210,17 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       externalPeopleCsvUrl: this.properties.externalPeopleCsvUrl || '',
       showExternalBadge: this.properties.showExternalBadge !== false,
       onExternalPeopleStatus: this._onExternalPeopleStatus,
+      onTopLevelUserChosen: this._onTopLevelUserChosen,
+      hostIsInverted: !!this._themeVariant?.isInverted,
+      // Defined only when the part is hosted in Teams (as a tab or personal app)
+      isTeams: !!this.context.sdks?.microsoftTeams,
       excludedAccounts:       this.properties.excludedAccounts       || '',
       restrictToTenantDomain: this.properties.restrictToTenantDomain || false,
       hideGuestUsers:         this.properties.hideGuestUsers         ?? true,
       hideDisabledAccounts:   this.properties.hideDisabledAccounts   ?? true,
       hideNoJobTitle:         this.properties.hideNoJobTitle         || false,
       hideNoDepartment:       this.properties.hideNoDepartment       || false,
+      onlyLicensedUsers:      this.properties.onlyLicensedUsers      || false,
     });
 
     ReactDom.render(element, this.domElement);
@@ -196,6 +228,15 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
 
   // The chart reports how external people resolved (CSV file problems, unmatched managers);
   // re-render the pane's fields so they show it.
+  // The org chart's first-load setup form lets an editor pick the top-level user. Save the
+  // choice into the web part properties (so the pane shows it and the page keeps it) -- but
+  // only while editing, never for a reader who happens to see the form.
+  private _onTopLevelUserChosen = (identifier: string): void => {
+    if (this.displayMode !== DisplayMode.Edit || this.properties.topLevelUser) return;
+    this.properties.topLevelUser = identifier;
+    this.context.propertyPane.refresh();
+  }
+
   private _onExternalPeopleStatus = (report: IExternalPeopleReport): void => {
     // Refreshing the pane re-collapses every accordion group, so only do it
     // when the status actually changed (the chart reports after every render).
@@ -206,6 +247,30 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
 
   protected onDispose(): void {
     ReactDom.unmountComponentAtNode(this.domElement);
+    // Stop anything a still-open property pane field has pending (e.g. the CSV
+    // link's typing timer) so it can't fire against a disposed web part
+    this._customFields.forEach(handle => handle.dispose());
+    this._customFields.clear();
+  }
+
+  /* ── Property pane validation ──────────────────────────────── */
+
+  // Empty is valid (no logo). Accepted: https://…, http://…, or a path ("/sites/x/logo.png"
+  // or "SiteAssets/logo.png"). Other schemes (data:, javascript:, ftp:) and spaces are not.
+  private _validateLogoUrl(value: string): string {
+    const v = (value || '').trim();
+    if (!v) return '';
+    if (/\s/.test(v)) return strings.PropertyPane_LogoUrl_Error;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(v) && !/^https?:\/\//i.test(v)) return strings.PropertyPane_LogoUrl_Error;
+    return '';
+  }
+
+  // Empty is valid (no dotted-line manager). Otherwise extensionAttribute1–15, the
+  // only place the part reads a secondary manager from.
+  private _validateDottedLineAttribute(value: string): string {
+    const v = (value || '').trim();
+    if (!v) return '';
+    return isExtensionAttributeField(v) ? '' : strings.PropertyPane_DottedLine_Error;
   }
 
   /* ── Custom property pane fields ───────────────────────────── */
@@ -577,12 +642,58 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
 
     interface IRowRefs {
       row: HTMLElement;
-      fieldInput: HTMLInputElement;
+      fieldInput: HTMLSelectElement;
       fieldError: HTMLDivElement;
       labelInput: HTMLInputElement;
       dirCheckbox: HTMLInputElement;
       chartCheckbox: HTMLInputElement;
+      filterCheckbox: HTMLInputElement;
+      cardsCheckbox: HTMLInputElement;
+      // Refreshes the one-line 'Shown on: ...' summary under the field and label
+      updateSummary: (cfg: ICustomAttributeConfig) => void;
+      // Refreshes position-dependent text and enabled state after the list is reordered
+      setPosition: (index: number, count: number) => void;
     }
+
+    // Friendly name for a field in the picker and as the default display label.
+    // Fields without one (Entra ID / extension attributes) use their Graph name.
+    const builtInNames: { [field: string]: string } = {
+      manager:           strings.CardField_Manager,
+      mobilePhone:       strings.CardField_Mobile,
+      businessPhone:     strings.CardField_BusinessPhone,
+      department:        strings.CardField_Department,
+      officeLocation:    strings.CardField_Office,
+      mail:              strings.CardField_Email,
+      userPrincipalName: strings.CardField_Username,
+      directReports:     strings.CardField_DirectReports,
+    };
+    const defaultLabelFor = (field: string): string => builtInNames[field] || field;
+
+    // The field picker: built-in fields, standard Entra ID attributes, extension attributes
+    const buildFieldSelect = (): HTMLSelectElement => {
+      const select = document.createElement('select');
+      const addGroup = (title: string, fields: string[]): void => {
+        const group = document.createElement('optgroup');
+        group.label = title;
+        fields.forEach(f => {
+          const opt = document.createElement('option');
+          opt.value = f;
+          opt.textContent = builtInNames[f] ? `${builtInNames[f]} (${f})` : f;
+          group.appendChild(opt);
+        });
+        select.appendChild(group);
+      };
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = strings.PropertyPane_CustomAttributes_FieldSelectPlaceholder;
+      select.appendChild(placeholder);
+      addGroup(strings.PropertyPane_CustomAttributes_GroupBuiltIn, BUILTIN_CARD_FIELDS);
+      addGroup(strings.PropertyPane_CustomAttributes_GroupStandard, CUSTOM_ATTRIBUTE_ALLOWED_FIELDS);
+      const ext: string[] = [];
+      for (let i = 1; i <= 15; i++) ext.push('extensionAttribute' + i);
+      addGroup(strings.PropertyPane_CustomAttributes_GroupExtension, ext);
+      return select;
+    };
 
     const heading = document.createElement('div');
     heading.textContent = strings.PropertyPane_CustomAttributes_Heading;
@@ -619,9 +730,29 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       addBtn.title = atCap ? formatString(strings.PropertyPane_CustomAttributes_MaxTooltip, { max: MAX_CUSTOM_ATTRIBUTES }) : '';
     };
 
+    // The tree shows at most MAX_CHART_CARD_FIELDS extra lines: once that many are on, the
+    // other rows' box is disabled (with a reason) instead of being silently ignored
+    const applyCardsLimit = (list: ICustomAttributeConfig[]): void => {
+      const used = list.filter(c => c.showOnChartCards).length;
+      rowRefs.forEach((r, id) => {
+        const on = !!list.find(c => c.id === id)?.showOnChartCards;
+        const blocked = used >= MAX_CHART_CARD_FIELDS && !on;
+        r.cardsCheckbox.disabled = blocked;
+        r.cardsCheckbox.title = blocked ? formatString(strings.PropertyPane_CustomAttributes_TreeLimitReached, { max: MAX_CHART_CARD_FIELDS }) : '';
+      });
+    };
+
     const applyRowValues = (refs: IRowRefs, cfg: ICustomAttributeConfig, skipFocused?: boolean): void => {
       const active = document.activeElement;
       if (!(skipFocused && active === refs.fieldInput)) {
+        // A value that isn't in the picker (saved by an older version) is kept
+        // visible as its own option, flagged invalid below, so it isn't silently lost
+        if (cfg.graphField && Array.prototype.every.call(refs.fieldInput.options, (o: HTMLOptionElement) => o.value !== cfg.graphField)) {
+          const legacy = document.createElement('option');
+          legacy.value = cfg.graphField;
+          legacy.textContent = cfg.graphField;
+          refs.fieldInput.appendChild(legacy);
+        }
         refs.fieldInput.value = cfg.graphField;
         if (cfg.graphField && !isValidCustomAttributeField(cfg.graphField)) {
           refs.fieldInput.setAttribute('aria-invalid', 'true');
@@ -640,6 +771,10 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       }
       refs.dirCheckbox.checked = cfg.showInDirectory;
       refs.chartCheckbox.checked = cfg.showInOrgChart;
+      refs.filterCheckbox.checked = !!cfg.filterable;
+      refs.cardsCheckbox.checked = !!cfg.showOnChartCards;
+      refs.updateSummary(cfg);
+      applyCardsLimit(getList());
     };
 
     const handle: ICustomFieldHandle = {
@@ -650,18 +785,31 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
           const cfg = list[findIndex(list, id)];
           if (cfg) applyRowValues(refs, cfg, true);
         });
+        reorderRows(list);
         updateAddButtonState();
         updateEmptyState();
       },
       dispose: () => { /* no timers/rAF to clean up */ },
     };
 
+    // Puts the row elements in the list's order and refreshes their position-dependent state
+    const reorderRows = (list: ICustomAttributeConfig[]): void => {
+      list.forEach((c, i) => {
+        const refs = rowRefs.get(c.id);
+        if (!refs) return;
+        rowsContainer.appendChild(refs.row);
+        refs.setPosition(i, list.length);
+      });
+    };
+
     const commit = (list: ICustomAttributeConfig[]): void => {
       if (handle.changeCallback) handle.changeCallback('customAttributes', list);
+      list.forEach(c => rowRefs.get(c.id)?.updateSummary(c));
+      applyCardsLimit(list);
       updateAddButtonState();
     };
 
-    const buildRow = (cfg: ICustomAttributeConfig, ordinal: number): IRowRefs => {
+    const buildRow = (cfg: ICustomAttributeConfig, ordinal: number, collapsed = false): IRowRefs => {
       const row = document.createElement('div');
       row.style.cssText = 'border:1px solid #edebe9;border-radius:4px;padding:8px;display:flex;flex-direction:column;gap:6px;';
 
@@ -675,11 +823,8 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       fieldLabel.htmlFor = fieldInputId;
       fieldLabel.textContent = strings.PropertyPane_CustomAttributes_FieldNameLabel;
       fieldLabel.style.cssText = 'display:block;font-size:11px;color:#605e5c;margin-bottom:2px;';
-      const fieldInput = document.createElement('input');
-      fieldInput.type = 'text';
+      const fieldInput = buildFieldSelect();
       fieldInput.id = fieldInputId;
-      fieldInput.placeholder = strings.PropertyPane_CustomAttributes_FieldPlaceholder;
-      fieldInput.spellcheck = false;
       fieldInput.setAttribute('aria-label', strings.PropertyPane_CustomAttributes_FieldNameLabel);
       fieldInput.style.cssText = 'width:100%;box-sizing:border-box;padding:4px 6px;border:1px solid #c8c6c4;border-radius:2px;font-size:13px;';
       fieldWrap.appendChild(fieldLabel);
@@ -712,12 +857,26 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       removeBtn.setAttribute('aria-label', formatString(strings.PropertyPane_CustomAttributes_RemoveAriaLabel, { ordinal: ordinal + 1 }));
       removeBtn.style.cssText = 'flex-shrink:0;width:26px;height:26px;border:1px solid #c8c6c4;border-radius:2px;background:#fff;cursor:pointer;font-size:14px;line-height:1;color:#605e5c;margin-top:16px;';
 
+      const makeMoveBtn = (glyph: string): HTMLButtonElement => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = glyph;
+        b.style.cssText = 'flex-shrink:0;width:26px;height:26px;border:1px solid #c8c6c4;border-radius:2px;background:#fff;cursor:pointer;font-size:11px;line-height:1;color:#605e5c;margin-top:16px;';
+        return b;
+      };
+      const upBtn = makeMoveBtn('▲');
+      const downBtn = makeMoveBtn('▼');
+      upBtn.title = strings.PropertyPane_CustomAttributes_MoveUpTitle;
+      downBtn.title = strings.PropertyPane_CustomAttributes_MoveDownTitle;
+
       line1.appendChild(fieldWrap);
       line1.appendChild(labelWrap);
+      line1.appendChild(upBtn);
+      line1.appendChild(downBtn);
       line1.appendChild(removeBtn);
 
       const line2 = document.createElement('div');
-      line2.style.cssText = 'display:flex;align-items:center;gap:14px;';
+      line2.style.cssText = 'display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;';
 
       const makeCheckbox = (text: string, idSuffix: string): HTMLInputElement => {
         const wrap = document.createElement('label');
@@ -734,25 +893,93 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       };
       const dirCheckbox = makeCheckbox(strings.PropertyPane_CustomAttributes_ShowInDirectory, 'dir');
       const chartCheckbox = makeCheckbox(strings.PropertyPane_CustomAttributes_ShowInOrgChart, 'chart');
+      const filterCheckbox = makeCheckbox(strings.PropertyPane_CustomAttributes_FilterBy, 'filter');
+      const cardsCheckbox = makeCheckbox(strings.PropertyPane_CustomAttributes_ShowOnCards, 'cards');
+
+      // One-line summary of where the field appears; clicking it shows or hides the options
+      const summaryBtn = document.createElement('button');
+      summaryBtn.type = 'button';
+      summaryBtn.title = strings.PropertyPane_CustomAttributes_SummaryToggleTitle;
+      summaryBtn.setAttribute('aria-expanded', 'true');
+      summaryBtn.style.cssText = 'text-align:start;background:none;border:0;padding:2px 0;cursor:pointer;font-size:12px;color:#605e5c;';
+      summaryBtn.addEventListener('click', () => {
+        const open = line2.style.display === 'none';
+        line2.style.display = open ? 'flex' : 'none';
+        summaryBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        chevron.textContent = open ? '▾ ' : '▸ ';
+      });
+      const chevron = document.createElement('span');
+      chevron.textContent = '▾ ';
+      chevron.setAttribute('aria-hidden', 'true');
+      const summaryText = document.createElement('span');
+      summaryBtn.appendChild(chevron);
+      summaryBtn.appendChild(summaryText);
+      const updateSummary = (c: ICustomAttributeConfig): void => {
+        const where: string[] = [];
+        if (c.showInDirectory) where.push(strings.Settings_SectionDirectory);
+        if (c.showInOrgChart) where.push(strings.PropertyPane_CustomAttributes_SummaryProfile);
+        if (c.showOnChartCards) where.push(strings.PropertyPane_CustomAttributes_SummaryTree);
+        if (c.filterable) where.push(strings.PropertyPane_CustomAttributes_SummaryFilter);
+        summaryText.textContent = where.length
+          ? formatString(strings.PropertyPane_CustomAttributes_SummaryShownOn, { where: where.join(' · ') })
+          : strings.PropertyPane_CustomAttributes_SummaryNowhere;
+      };
 
       row.appendChild(line1);
+      row.appendChild(summaryBtn);
       row.appendChild(line2);
 
-      const refs: IRowRefs = { row, fieldInput, fieldError, labelInput, dirCheckbox, chartCheckbox };
+      const setPosition = (index: number, count: number): void => {
+        const ordinal = index + 1;
+        removeBtn.setAttribute('aria-label', formatString(strings.PropertyPane_CustomAttributes_RemoveAriaLabel, { ordinal }));
+        upBtn.setAttribute('aria-label', formatString(strings.PropertyPane_CustomAttributes_MoveUpAriaLabel, { ordinal }));
+        downBtn.setAttribute('aria-label', formatString(strings.PropertyPane_CustomAttributes_MoveDownAriaLabel, { ordinal }));
+        upBtn.disabled = index === 0;
+        downBtn.disabled = index === count - 1;
+        upBtn.style.opacity = upBtn.disabled ? '0.4' : '1';
+        downBtn.style.opacity = downBtn.disabled ? '0.4' : '1';
+        upBtn.style.cursor = upBtn.disabled ? 'default' : 'pointer';
+        downBtn.style.cursor = downBtn.disabled ? 'default' : 'pointer';
+      };
+      const refs: IRowRefs = { row, fieldInput, fieldError, labelInput, dirCheckbox, chartCheckbox, filterCheckbox, cardsCheckbox, updateSummary, setPosition };
 
       const commitFieldChange = (): void => {
         const value = fieldInput.value.trim();
         const list = getList();
         const idx = findIndex(list, cfg.id);
         if (idx < 0) return;
-        applyRowValues(refs, { ...list[idx], graphField: value });
-        if (list[idx].graphField !== value) {
-          list[idx] = { ...list[idx], graphField: value };
-          commit(list);
-        }
+        const prev = list[idx];
+        if (prev.graphField === value) { applyRowValues(refs, prev); return; }
+        // A label the admin hasn't customized (empty, or still the previous field's
+        // default) follows the field; a hand-typed label is never overwritten
+        const followLabel = !prev.label || prev.label === defaultLabelFor(prev.graphField);
+        const next: ICustomAttributeConfig = {
+          ...prev,
+          graphField: value,
+          label: followLabel && value ? defaultLabelFor(value) : prev.label,
+        };
+        applyRowValues(refs, next);
+        list[idx] = next;
+        commit(list);
       };
       fieldInput.addEventListener('change', commitFieldChange);
-      fieldInput.addEventListener('blur', commitFieldChange);
+
+      const move = (delta: number): void => {
+        const list = getList();
+        const from = findIndex(list, cfg.id);
+        const to = from + delta;
+        if (from < 0 || to < 0 || to >= list.length) return;
+        const moved = list[from];
+        list[from] = list[to];
+        list[to] = moved;
+        commit(list);
+        reorderRows(list);
+        // The button that was pressed moved with its row; keep keyboard focus on it
+        const target = delta < 0 ? upBtn : downBtn;
+        if (!target.disabled) target.focus();
+      };
+      upBtn.addEventListener('click', () => move(-1));
+      downBtn.addEventListener('click', () => move(1));
 
       const commitLabelChange = (): void => {
         const value = labelInput.value;
@@ -779,25 +1006,43 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
         list[idx] = { ...list[idx], showInOrgChart: chartCheckbox.checked };
         commit(list);
       });
+      filterCheckbox.addEventListener('change', () => {
+        const list = getList();
+        const idx = findIndex(list, cfg.id);
+        if (idx < 0) return;
+        list[idx] = { ...list[idx], filterable: filterCheckbox.checked };
+        commit(list);
+      });
+      cardsCheckbox.addEventListener('change', () => {
+        const list = getList();
+        const idx = findIndex(list, cfg.id);
+        if (idx < 0) return;
+        list[idx] = { ...list[idx], showOnChartCards: cardsCheckbox.checked };
+        commit(list);
+      });
 
       removeBtn.addEventListener('click', () => {
         const list = getList().filter(c => c.id !== cfg.id);
         rowRefs.delete(cfg.id);
         row.remove();
         commit(list);
+        reorderRows(list);
         updateEmptyState();
       });
 
+      // A long list opens compact: the summary line shows what each field does
+      if (collapsed) summaryBtn.click();
       return refs;
     };
 
     const initialList = getList();
     initialList.forEach((cfg, idx) => {
-      const refs = buildRow(cfg, idx);
+      const refs = buildRow(cfg, idx, initialList.length > 3);
       rowRefs.set(cfg.id, refs);
       rowsContainer.appendChild(refs.row);
       applyRowValues(refs, cfg);
     });
+    reorderRows(initialList);
     updateEmptyState();
     updateAddButtonState();
 
@@ -818,6 +1063,7 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       applyRowValues(refs, newCfg);
       updateEmptyState();
       commit(newList);
+      reorderRows(newList);
       refs.fieldInput.focus();
     });
 
@@ -1222,7 +1468,27 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
               ]
             },
             {
+              groupName: strings.PropertyPane_Group_CustomAttributes,
+              groupFields: [
+                PropertyPaneLabel('customAttributes', {
+                  text: strings.PropertyPane_CustomAttributes_Note
+                }),
+                ({
+                  type: PropertyPaneFieldType.Custom,
+                  targetProperty: 'customAttributes',
+                  properties: {
+                    key: 'customAttributesField',
+                    onRender: (elem: HTMLElement, _ctx: any, changeCallback: ChangeCallback) => {
+                      this._renderCustomAttributesField(elem, changeCallback);
+                    },
+                    onDispose: (elem: HTMLElement) => { this._disposeCustomField(elem); }
+                  }
+                } as IPropertyPaneField<IPropertyPaneCustomFieldProps>)
+              ]
+            },
+            {
               groupName: strings.PropertyPane_Group_VisualStyle,
+              isCollapsed: true,
               groupFields: [
                 PropertyPaneChoiceGroup('theme', {
                   label: strings.PropertyPane_ChartTheme_Label,
@@ -1293,7 +1559,8 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                 PropertyPaneTextField('logoUrl', {
                   label: strings.PropertyPane_LogoUrl_Label,
                   placeholder: strings.PropertyPane_LogoUrl_Placeholder,
-                  description: strings.PropertyPane_LogoUrl_Description
+                  description: strings.PropertyPane_LogoUrl_Description,
+                  onGetErrorMessage: (value: string): string => this._validateLogoUrl(value)
                 }),
                 PropertyPaneTextField('directoryLabel', {
                   label: strings.PropertyPane_DirectoryLabel_Label,
@@ -1305,26 +1572,6 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                   placeholder: strings.Header_OrgChartLabel,
                   description: strings.PropertyPane_ViewLabel_Description
                 }),
-              ]
-            },
-            {
-              groupName: strings.PropertyPane_Group_CustomAttributes,
-              isCollapsed: true,
-              groupFields: [
-                PropertyPaneLabel('customAttributes', {
-                  text: strings.PropertyPane_CustomAttributes_Note
-                }),
-                ({
-                  type: PropertyPaneFieldType.Custom,
-                  targetProperty: 'customAttributes',
-                  properties: {
-                    key: 'customAttributesField',
-                    onRender: (elem: HTMLElement, _ctx: any, changeCallback: ChangeCallback) => {
-                      this._renderCustomAttributesField(elem, changeCallback);
-                    },
-                    onDispose: (elem: HTMLElement) => { this._disposeCustomField(elem); }
-                  }
-                } as IPropertyPaneField<IPropertyPaneCustomFieldProps>)
               ]
             },
             {
@@ -1402,6 +1649,14 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                   onText: strings.PropertyPane_HideNoDept_On,
                   offText: strings.PropertyPane_HideNoDept_Off
                 }),
+                PropertyPaneToggle('onlyLicensedUsers', {
+                  label: strings.PropertyPane_OnlyLicensed_Label,
+                  onText: strings.PropertyPane_OnlyLicensed_On,
+                  offText: strings.PropertyPane_OnlyLicensed_Off
+                }),
+                PropertyPaneLabel('onlyLicensedUsers', {
+                  text: strings.PropertyPane_OnlyLicensed_Note
+                }),
               ]
             },
             {
@@ -1419,7 +1674,8 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                 PropertyPaneTextField('dottedLineAttribute', {
                   label: strings.PropertyPane_DottedLine_Label,
                   placeholder: strings.PropertyPane_DottedLine_Placeholder,
-                  description: strings.PropertyPane_DottedLine_Description
+                  description: strings.PropertyPane_DottedLine_Description,
+                  onGetErrorMessage: (value: string): string => this._validateDottedLineAttribute(value)
                 })
               ]
             },

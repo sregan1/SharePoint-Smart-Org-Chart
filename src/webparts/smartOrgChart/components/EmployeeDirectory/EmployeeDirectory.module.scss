@@ -179,6 +179,13 @@
 .size_medium { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); grid-auto-rows: minmax(222px, auto); }
 .size_large  { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); grid-auto-rows: minmax(238px, auto); }
 
+// A phone-width screen is narrower than the Large (and Medium) minimum plus the
+// grid padding, which would push the cards past the edge — use one full-width column
+@media (max-width: 420px) {
+  .size_medium,
+  .size_large { grid-template-columns: 1fr; }
+}
+
 /* ── Card ────────────────────────────────── */
 
 .card {
@@ -313,6 +320,9 @@
 // Lets a wide table (many columns / custom attributes) scroll horizontally
 // inside the web part instead of being clipped at the right edge.
 .listScroll {
+  // Positioned so the visually hidden (absolutely positioned) cell labels stay inside the
+  // scroller instead of stretching the whole page sideways
+  position: relative;
   overflow-x: auto;
   min-width: 0;
   max-width: 100%;
@@ -337,6 +347,33 @@
   letter-spacing: 0.5px;
   border-bottom: 2px solid #f0f0f0;
   white-space: nowrap;
+}
+
+// A sortable column header: looks like the plain header text but is a real button,
+// so it works with the keyboard and announces itself to screen readers
+.listSortBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+
+  &:hover { text-decoration: underline; }
+  &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
+}
+
+// Fixed width so the header doesn't shift when the sort arrow appears
+.listSortIcon {
+  display: inline-block;
+  min-width: 10px;
+  font-size: 9px;
 }
 
 .listRow {

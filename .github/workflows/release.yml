@@ -17,6 +17,23 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      # A tag that doesn't match the version files would ship an .sppkg SharePoint
+      # treats as the already-installed version, so the App Catalog wouldn't offer
+      # it as an update. Fail before building anything.
+      - name: Verify the tag matches the package versions
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          SOL_VERSION=$(node -p "require('./config/package-solution.json').solution.version")
+          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $PKG_VERSION" >&2
+            exit 1
+          fi
+          if [ "$SOL_VERSION" != "$TAG_VERSION.0" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match config/package-solution.json version $SOL_VERSION (expected $TAG_VERSION.0)" >&2
+            exit 1
+          fi
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:

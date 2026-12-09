@@ -120,7 +120,10 @@ export function matchUserQuery(user: IGraphUser, lowerQ: string): boolean {
     (user.displayName || '').toLowerCase().indexOf(lowerQ) !== -1 ||
     (user.jobTitle || '').toLowerCase().indexOf(lowerQ) !== -1 ||
     (user.department || '').toLowerCase().indexOf(lowerQ) !== -1 ||
-    (user.mail || '').toLowerCase().indexOf(lowerQ) !== -1
+    (user.mail || '').toLowerCase().indexOf(lowerQ) !== -1 ||
+    (user.officeLocation || '').toLowerCase().indexOf(lowerQ) !== -1 ||
+    (user.mobilePhone || '').indexOf(lowerQ) !== -1 ||
+    (user.businessPhones || []).some(p => (p || '').indexOf(lowerQ) !== -1)
   );
 }
 

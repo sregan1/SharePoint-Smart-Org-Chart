@@ -18,9 +18,13 @@ A SharePoint Framework web part that gives any SharePoint Online page a searchab
 |---|---|
 | **Card grid** | Responsive grid showing photo, name, job title, department, office, email, and phone |
 | **List view** | Compact single-row list alternative to the card grid |
-| **Real-time search** | Filters by name, title, email, or department as you type |
+| **Real-time search** | Filters by name, title, email, department, office, phone, or any field shown on the cards as you type |
 | **A–Z filter** | Alphabet bar with a First Name / Last Name switch at its right end; Last Name also sorts the list by last name; your choice is remembered |
+| **Sortable list columns** | Click a list-view column heading to sort ascending, descending, or back to the default order |
 | **Department & office filters** | Dropdown filters appear automatically whenever more than one distinct value exists |
+| **Multi-select filters** | The department filter takes several values at once; fields marked **Filter by this field** get their own multi-select filter |
+| **Contact actions** | The **⋯** menu on each card/row: call in Teams, schedule a Teams meeting, download a vCard, open the Microsoft 365 profile |
+| **Shareable links** | Search, letter, filters, and page live in the page URL, so a filtered view can be bookmarked or shared (assumes one Directory per page) |
 | **Pagination** | Configurable cards-per-page (10–200) |
 | **Export to CSV** | Downloads the current filtered list as an Excel-compatible CSV file |
 
@@ -38,8 +42,11 @@ A SharePoint Framework web part that gives any SharePoint Online page a searchab
 | **User type filter** | Show or hide members and guest users independently |
 | **Statistics panel** | Headcount, members, guests, and departments overlaid on the chart |
 | **Map-like navigation** | Drag to pan and mouse-wheel zoom around the pointer on the tree layouts; zoom 1%–150% (type any percentage), **Fit entire chart**. Opens fitted, or — for a large organization — at a readable 60% looking at the root instead of an unreadable overview; each layout remembers where you left it. On touch devices, **Explore chart** mode adds one-finger pan and pinch zoom without trapping page scrolling. Cards render once, so large organizations stay responsive |
-| **Export to PDF** | PDF button in the toolbar downloads the currently visible chart |
+| **Export to PDF** | PDF button in the toolbar opens the print dialog for the chart (choose **Save as PDF**); allow pop-ups for the site if nothing opens |
 | **Export to CSV** | CSV button in the toolbar downloads the currently visible chart data |
+| **Export to PNG / SVG** | Image buttons in the toolbar download the visible tree as a picture (initials instead of photos; very large charts are scaled down for PNG) |
+| **Minimap** | When the chart is larger than the view, a small overview appears in the corner — click or drag it to move around |
+| **Fields on cards** | Fields marked **Show on chart cards** appear as extra lines on each card (first three) |
 
 ### People Cards & Presence
 
@@ -48,7 +55,7 @@ A SharePoint Framework web part that gives any SharePoint Online page a searchab
 | **Profile photos** | Loaded from Microsoft Graph with base64 caching; initials avatar as fallback |
 | **Presence badges** | Live availability from Microsoft Teams, refreshed every 60 seconds |
 | **Person profile card** | Full card with manager chain, dotted-line relationships, custom attributes, headcount, and action buttons (Chat, Email, Focus) |
-| **Custom Attributes** | Admin-configured Entra ID fields (Employee ID, Cost Center, etc. — up to 10) shown on Directory cards/columns and the profile card |
+| **Additional Card Fields** | Admin-configured fields — built-in (manager, mobile, …) or Entra ID (Employee ID, Cost Center, etc.) — up to 20, orderable; choose per field whether it shows on Directory cards/columns, the profile card, org chart tree cards (up to 3), and as a Directory filter |
 | **External People** | Contractors, partners, and vacancies who are not in Microsoft 365, added inline or read from a CSV file, placed under their manager (directory user or another external person) |
 
 ### Admin & Personalization
@@ -59,11 +66,11 @@ A SharePoint Framework web part that gives any SharePoint Online page a searchab
 | **Themes** | Modern, Minimal, Corporate, Dark, and Custom (pick your own accent color, with a built-in contrast check — applied to cards, the chart, and the header bar) |
 | **Configurable data source** | Graph API (real-time), SharePoint Search (legacy), or Auto (Graph with SP Search fallback) |
 | **Local data caching** | User/org data is cached locally for up to 4 hours; a header-bar **Refresh data** button forces an immediate reload |
-| **User preferences** | Per-user card size, font size, visible fields, compact mode — saved to `localStorage` |
+| **User preferences** | Per-user card size, font size, visible fields (including each configured custom field), compact mode, and Reset to Defaults — saved to `localStorage` |
 | **Configurable zoom & font size** | Admin sets defaults; users can override font size in their own preferences |
 | **Customizable view labels** | Admin can rename the "Employee Directory" and "Org Chart" labels shown in the header bar |
 | **30 languages** | Interface automatically follows each user's Microsoft 365 display-language setting — see [Localization](#localization) |
-| **Demo mode** | Built-in mock data (150 / 500 / 1,000 people) — no Graph permissions needed; auto-fills Top-Level User with the sample CEO if it's empty |
+| **Demo mode** | Built-in mock data (150 / 500 / 1,000 people) — no Graph permissions needed; auto-fills Top-Level User with the sample CEO if it's empty (a saved real user is ignored while demo is on, not lost) |
 
 ![Employee Directory card grid view](docs/screenshots/03-directory-overview.png)
 
@@ -159,11 +166,13 @@ Cleans prior artifacts, bundles in production mode, and produces `sharepoint/sol
 
 ### Automated tests
 
-Two Puppeteer suites drive the standalone demo harness (no SharePoint needed) and require Google Chrome (set `CHROME_PATH` if it is not at the default Windows location). A third is a plain Node unit test of the CSV reader. `npm test` runs all three.
+Puppeteer suites drive the standalone demo harness (no SharePoint needed) and require Google Chrome (set `CHROME_PATH` if it is not at the default Windows location): external people, tree navigation, features, Directory, Org Chart and the Custom Attributes property pane. Plain Node suites cover the service and utility logic (`units`), the web part host (`webpart`) and the locale files (`locales`: parse, key parity, no English leftovers). `npm test` builds the demo once and runs all ten suites in parallel; `npm run test:serial` runs them one at a time.
 
 ```bash
 npm run test:navigation       # map-like pan/zoom on 150/500/1,000-person trees, touch, property pane
 npm run test:external-people  # CSV + inline External People, collapsed rows, external managers, warnings
+npm run test:features         # Directory filters, URL state, contact actions, PNG/SVG export, minimap, card fields
+npm run test:units            # Node-only: units, web part host, locale files (no build or Chrome needed)
 npm run test:external-csv     # CSV reader: parsing, delimiters, encodings, URLs, errors
 ```
 
@@ -210,6 +219,22 @@ All settings below are configured in the web part property pane (edit the page �
 
 Surface up to 10 additional Entra ID fields on Directory cards/columns and the Org Chart profile card — e.g. `employeeId`, `companyName`, `city`, or an on-premises AD extension attribute (`extensionAttribute1`–`extensionAttribute15`) for things like cost center or building. Each entry has a display label and independent "Show in Directory" / "Show in Org Chart" toggles. Requires the Graph API or Auto data source.
 
+Pick each field from the **Field** dropdown, which groups them as *Built-in fields*, *Entra ID attributes*, and *Extension attributes*. Picking a field fills in a default display label that you can change. Use the ▲ / ▼ buttons on each row to set the order — Directory cards, list columns, and the profile card show the fields in that order. Up to 20 fields can be configured. Each row also has **Filter by this field** (adds a Directory filter) and **Show on chart cards** (adds a line to org chart cards).
+
+The built-in fields work with every data source and need no extra fetching:
+
+| Field | Shows |
+|---|---|
+| Manager | The person's manager (display name) |
+| Mobile | Mobile number only, as a tap-to-call link |
+| Business phone | Business phone only, as a tap-to-call link |
+| Department, Office | As stored on the user |
+| Email | As a mailto link |
+| Username | The user principal name |
+| Direct reports | Number of direct reports (hidden when 0) |
+
+Built-in fields appear on Directory cards and list columns. On the Org Chart profile card, the built-ins that card already shows in its own layout (email, phones, office, department, direct reports, and the manager when a "Reports to" chain is shown) are not repeated; the rest (for example Username) follow the "Show in Org Chart" toggle. The Directory search also matches the values of the configured fields. Fields that the Directory already offers as toggles (Department, Office, Email, Phone) can still be added here when you want them at a specific position.
+
 ### External People
 
 Show people who are not in the Microsoft 365 directory — contractors, partners, vacancies — on the org chart. They also appear in the Employee Directory, search, headcounts, and exports, with an optional **External** badge (toggle: **Show "External" badge**, on by default). External people have no photo or presence.
@@ -242,6 +267,7 @@ Each person is placed under whoever has the **manager email** — a directory us
 | **Hide disabled accounts** | On | Hides accounts with blocked sign-in |
 | **Hide accounts without a job title** | Off | Hides accounts with no job title set in Azure AD |
 | **Hide accounts without a department** | Off | Hides accounts with no department set in Azure AD |
+| **Hide accounts without a license** | On for newly added web parts, Off for existing ones | Hides rooms, shared mailboxes, and service accounts — anything with no Microsoft 365 license (unlicensed guests too). Requires the Graph API data source; SharePoint Search has no license data, so nothing is hidden there |
 
 ### Org Chart
 
@@ -308,7 +334,7 @@ The web part requires two delegated Microsoft Graph permissions, approved once p
 | Permission | Enables | Required |
 |---|---|---|
 | `User.Read.All` | User profiles, photos, org hierarchy, and manager data | Yes |
-| `Presence.Read.All` | Live Teams presence badges (Available, Busy, Away, etc.) | Yes |
+| `Presence.Read.All` | Live Teams presence badges (Available, Busy, Away, etc.) | Optional — without it everything works except the presence badges |
 
 **To approve:**
 
@@ -387,13 +413,24 @@ SharePointSmartOrgChart/
 
 **Disabled / former employees still showing** — Open the property pane → User Filters and enable **Hide disabled accounts**. Requires the Graph API data source; SharePoint Search does not expose account status.
 
-**Meeting rooms appearing in the directory** — Add the room naming pattern (e.g. `conf-, room-`) to **Exclude accounts** in the property pane. If room accounts have blocked sign-in, enabling **Hide disabled accounts** also removes them.
+**Meeting rooms, shared mailboxes, or service accounts appearing in the directory** — Enable **Hide accounts without a license** in User Filters (Graph API data source). Otherwise add the naming pattern (e.g. `conf-, room-`) to **Exclude accounts**. If room accounts have blocked sign-in, enabling **Hide disabled accounts** also removes them.
 
 **Photos not loading** — User photos require `User.Read.All` to be approved. Verify that profile photos are set in Microsoft 365 admin.
 
 **Build errors after `npm install`** — Ensure you are using Node.js 18. SPFx 1.18 is not compatible with Node 20+.
 
 ---
+
+## Use in Microsoft Teams
+
+The web part can run as a Teams tab or a personal app, using the same settings as on a SharePoint page.
+
+1. Deploy the package to your tenant App Catalog (see [Installation](#installation-no-build-required)).
+2. In the App Catalog, select the app and choose **Sync to Teams** in the ribbon.
+3. In Teams, open a channel or chat and select **+ Add a tab**, then pick **Smart Org Chart** — or add it from **Apps** as a personal app.
+4. Configure it from the tab's settings: the same property pane options apply.
+
+In Teams the part follows the Teams theme: with the default **Modern** theme it switches to the dark look in Teams dark and high-contrast modes (a theme you pick explicitly is always kept). Because Teams blocks the pop-up that PDF printing uses, the **PDF** button is hidden there; the **CSV/Excel** exports still work. The Graph permissions are the same ones approved for SharePoint.
 
 ## Limitations
 
@@ -404,6 +441,8 @@ SharePointSmartOrgChart/
 - User preferences (card size, font scale, etc.) are stored in browser `localStorage` and are not roamed across devices or browsers.
 - User/org data is cached locally (in-memory and in the browser's IndexedDB) for up to 4 hours; use the **Refresh data** header button to force an immediate reload.
 - Custom Attributes require the Graph API data source — SharePoint Search has no generic way to read Entra ID attributes.
+- The SharePoint Search data source (also used when **Auto** falls back to it) cannot supply dotted-line managers, custom attributes, or account-enabled status, so **Hide disabled accounts** has no effect there. It also loads at most about 100,000 people; if a tenant is larger, a warning bar appears and Graph API is recommended.
+- The cached directory is kept per signed-in user and per data source, so people sharing a browser profile never see each other's cached data.
 - External People have no photo or presence, and are matched to managers by email only (never by name). The CSV file must be in a document library on the same site collection as the page and have the header row described under [External People](#external-people).
 - Node.js 18 LTS is required to build from source. SPFx 1.18 is not compatible with Node 20+.
 - Arabic and Hebrew interface text is fully translated, but the layout itself does not yet mirror right-to-left.

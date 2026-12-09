@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { IGraphUser, IOrgNode, PresenceAvailability } from '../../../../services/GraphService';
+import { ICustomAttributeConfig, IGraphUser, IOrgNode, PresenceAvailability } from '../../../../services/GraphService';
 import { OrgChartTheme } from './orgTheme';
 import { matchesQuery } from './orgTreeUtils';
 import { OrgNodeCard } from './OrgNodeCard';
@@ -22,6 +22,8 @@ export interface IOrgTreeProps {
   visibleIds: Set<string>;
   parentUser?: IGraphUser;
   compactCards: boolean;
+  /** Configured fields shown as extra lines on each card (stable reference) */
+  cardFields?: ICustomAttributeConfig[];
   /** 1-based depth for aria-level */
   depth: number;
   posInSet: number;
@@ -63,6 +65,7 @@ const OrgTreeInner: React.FC<IOrgTreeProps> = (props) => {
         totalReportCount={node.totalReportCount}
         managerUser={parentUser}
         compactCards={compactCards}
+        cardFields={props.cardFields}
         variant="tree"
         ariaLevel={depth}
         ariaPosInSet={posInSet}

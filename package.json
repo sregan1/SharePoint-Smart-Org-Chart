@@ -1,6 +1,6 @@
 {
   "name": "sharepoint-smart-org-chart",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "private": true,
   "engines": {
     "node": ">=18.17.1 <19.0.0"
@@ -17,7 +17,11 @@
     "test:navigation": "webpack --config demo/webpack.demo.config.js && node tests/tree-navigation.cjs",
     "test:external-csv": "node tests/external-people-csv.cjs",
     "test:external-people": "webpack --config demo/webpack.demo.config.js && node tests/external-people.cjs",
-    "test": "npm run test:external-csv && npm run test:external-people && npm run test:navigation"
+    "test": "npm run test:build && node tests/run-all.cjs",
+    "test:features": "webpack --config demo/webpack.demo.config.js && node tests/features.cjs",
+    "test:units": "node tests/units.cjs && node tests/locales.cjs && node tests/webpart.cjs",
+    "test:build": "webpack --config demo/webpack.demo.config.js",
+    "test:serial": "npm run test:build && node tests/run-all.cjs --serial"
   },
   "dependencies": {
     "@fluentui/react": "8.110.2",

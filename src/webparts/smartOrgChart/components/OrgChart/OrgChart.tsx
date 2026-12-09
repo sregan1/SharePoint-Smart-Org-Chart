@@ -1,9 +1,12 @@
+import { MockGraphService, DEMO_CEO_EMAIL } from '../../../../services/MockGraphService';
 import * as React from 'react';
 import { Spinner, SpinnerSize } from '@fluentui/react/lib/Spinner';
 import { Icon } from '@fluentui/react/lib/Icon';
 import { DefaultButton } from '@fluentui/react/lib/Button';
-import { IGraphUser, IOrgNode, PresenceAvailability } from '../../../../services/GraphService';
+import { ICustomAttributeConfig, IGraphUser, IOrgNode, PresenceAvailability } from '../../../../services/GraphService';
 import { exportOrgChartToPdf, exportOrgChartToCsv } from '../../../../services/PdfExportService';
+import { exportOrgChartToSvg, exportOrgChartToPng } from '../../../../services/ImageExportService';
+import { MAX_CHART_CARD_FIELDS, enabledCardFields } from '../cardFields';
 import { IOrgChartProps, IOrgChartState } from './IOrgChartProps';
 import { getInitials } from '../personUtils';
 import styles from './OrgChart.module.scss';
@@ -133,6 +136,7 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
   private _matchCount = 0;
   private _resultsKey: unknown[] = [];
   private _results: IGraphUser[] = [];
+  private _resultsTotal = 0;   // everyone matching the query; _results lists only the first few
 
   constructor(props: IOrgChartProps) {
     super(props);
@@ -457,7 +461,9 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
     const key = [allUsers, lowerQ];
     if (!sameKey(key, this._resultsKey)) {
       this._resultsKey = key;
-      this._results = allUsers.filter(u => matchUserQuery(u, lowerQ)).slice(0, MAX_SEARCH_RESULTS);
+      const matches = allUsers.filter(u => matchUserQuery(u, lowerQ));
+      this._resultsTotal = matches.length;
+      this._results = matches.slice(0, MAX_SEARCH_RESULTS);
     }
     return this._results;
   }
@@ -504,6 +510,28 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
   }
 
   private _exportPdfClick = (): void => { this.exportPdf(); }
+
+  private _exportSvg = (): void => {
+    const tree = this._getExportTree();
+    if (tree) exportOrgChartToSvg(tree.node, this.props.accentColor);
+  }
+
+  private _exportPng = (): void => {
+    const tree = this._getExportTree();
+    if (!tree) return;
+    exportOrgChartToPng(tree.node, this.props.accentColor).catch(() => { /* ignore */ });
+  }
+
+  // Configured fields for chart cards — one stable array so memoized cards don't re-render
+  private _cardFieldsSrc: ICustomAttributeConfig[] | null = null;
+  private _cardFields: ICustomAttributeConfig[] = [];
+  private _getCardFields(): ICustomAttributeConfig[] {
+    if (this._cardFieldsSrc !== this.props.customAttributes) {
+      this._cardFields = enabledCardFields(this.props.customAttributes, 'chartCards').slice(0, MAX_CHART_CARD_FIELDS);
+      this._cardFieldsSrc = this.props.customAttributes;
+    }
+    return this._cardFields;
+  }
 
   /* ── Tree edits ── */
 
@@ -635,10 +663,13 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
       searchQuery: '', appliedQuery: '', showSearchResults: false,
     });
     try {
-      const [rootUser, allUsers] = await Promise.all([
+      const [foundRoot, allUsers] = await Promise.all([
         graphService.findUser(identifier),
         graphService.getAllUsers().catch(() => [] as IGraphUser[]),
       ]);
+      // Demo data has its own people: a real Top-Level User saved in the settings can't exist there,
+      // so show the sample CEO instead of an error (the saved setting is left alone for when demo is off)
+      const rootUser = foundRoot || (graphService instanceof MockGraphService ? await graphService.findUser(DEMO_CEO_EMAIL) : null);
       if (!this._mounted || seq !== this._navSeq) return;
       if (!rootUser) {
         const fromSetup = !this.props.topLevelUser;
@@ -653,6 +684,7 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
         });
         return;
       }
+      if (!this.props.topLevelUser && identifier && identifierOverride === undefined) this.props.onTopLevelUserChosen?.(identifier);
       await this._applyRootUser(rootUser, allUsers, seq);
     } catch (err) {
       const detail = err instanceof Error && err.message ? ` ${err.message}` : strings.Chart_LoadFailedPermissions;
@@ -1403,6 +1435,7 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
           appliedQuery={appliedQuery}
           matchCount={appliedQuery && !isDrillMode ? this._getMatchCount(appliedQuery) : 0}
           searchResults={this._getSearchResults(appliedQuery)}
+          searchMoreCount={appliedQuery ? Math.max(0, this._resultsTotal - this._results.length) : 0}
           showSearchResults={showSearchResults}
           searchActiveIndex={searchActiveIndex}
           onSearchChange={this._onSearchChange}
@@ -1440,8 +1473,10 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
           showFilters={showFilters}
           onToggleUserFilterPanel={this._toggleUserFilterPanel}
           onToggleUserFilter={this._toggleUserFilter}
-          onExportPdf={this._exportPdfClick}
+          onExportPdf={this.props.allowPdfExport === false ? undefined : this._exportPdfClick}
           onExportCsv={this._exportCsv}
+          onExportPng={this._exportPng}
+          onExportSvg={this._exportSvg}
           rootPickerRef={this._rootPickerRef}
           runtimeRootUser={runtimeRootUser}
           rootPickerQuery={rootPickerQuery}
@@ -1560,6 +1595,7 @@ export class OrgChart extends React.Component<IOrgChartProps, IOrgChartLocalStat
                 accentColor={accentColor}
                 visibleIds={visibleIds}
                 compactCards={compactCards}
+                cardFields={this._getCardFields()}
                 depth={1}
                 posInSet={1}
                 setSize={1}

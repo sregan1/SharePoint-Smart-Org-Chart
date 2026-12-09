@@ -1,8 +1,9 @@
 import * as React from 'react';
 import { IconButton } from '@fluentui/react/lib/Button';
 import { Icon } from '@fluentui/react/lib/Icon';
+import { MessageBar, MessageBarType } from '@fluentui/react/lib/MessageBar';
 import { MSGraphClientV3 } from '@microsoft/sp-http';
-import { GraphService, ICustomAttributeConfig, IExternalPersonConfig, IUserFilterOptions } from '../../../services/GraphService';
+import { GraphService, ICustomAttributeConfig, IExternalPersonConfig, IUserFilterOptions, isBuiltInCardField } from '../../../services/GraphService';
 import { MockGraphService, MockCompanySize, DEMO_EXTERNAL_CSV_URL, DEMO_EXTERNAL_CSV_TEXT } from '../../../services/MockGraphService';
 import {
   IExternalCsvResult, loadExternalPeopleFromCsv, parseExternalPeopleCsv, toServerRelativePath,
@@ -16,6 +17,10 @@ import { ExternalBadgeContext } from './personUtils';
 import { formatString, getEffectiveLocale } from './localeUtils';
 import * as strings from 'SmartOrgChartWebPartStrings';
 import styles from './SmartOrgChart.module.scss';
+
+// A stable reference for "no configured fields": a fresh [] each render would defeat
+// the views' reference-based memoization of the configured-field list
+const NO_ATTRIBUTES: ICustomAttributeConfig[] = [];
 
 // Typed literally into the "View Label" property pane fields to force that
 // header label to render as empty text, instead of falling back to the
@@ -82,6 +87,7 @@ interface ISmartOrgChartState {
   mockSize: MockCompanySize;
   serviceGen: number;
   isRefreshing: boolean;
+  dataIncomplete: boolean;   // the directory download stopped early — some people are missing
 }
 
 interface ILoadedSettings {
@@ -160,6 +166,7 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
   // bails out when its request number is no longer current
   private _initRequest = 0;
   private _fontScaleOverridden: boolean;
+  private _visibleAttrsMemo: { src?: ICustomAttributeConfig[]; hidden?: string[]; out: ICustomAttributeConfig[] } = { out: NO_ATTRIBUTES };
   // External people read from the CSV file (merged with the inline ones)
   private _csv: IExternalCsvResult = { people: [], missingColumns: [] };
   private _reportSeq = 0;
@@ -178,6 +185,7 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
       mockSize,
       serviceGen: 0,
       isRefreshing: false,
+      dataIncomplete: false,
     };
   }
 
@@ -208,7 +216,8 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
       prev.hideGuestUsers         !== this.props.hideGuestUsers ||
       prev.restrictToTenantDomain !== this.props.restrictToTenantDomain ||
       prev.hideNoJobTitle         !== this.props.hideNoJobTitle ||
-      prev.hideNoDepartment       !== this.props.hideNoDepartment;
+      prev.hideNoDepartment       !== this.props.hideNoDepartment ||
+      prev.onlyLicensedUsers      !== this.props.onlyLicensedUsers;
     // Compared by content, not reference — which custom attributes are
     // configured changes what GraphService fetches ($select), so it needs a
     // fresh service; unlike the filters above, updateFilterOptions can't apply it.
@@ -297,7 +306,8 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
   }
 
   private _customFieldsKey(config: ICustomAttributeConfig[] | undefined): string {
-    return (config || []).map(c => c.graphField).sort().join(',');
+    // Built-in card fields need no fetching, so toggling them must not rebuild the service
+    return (config || []).map(c => c.graphField).filter(f => !isBuiltInCardField(f)).sort().join(',');
   }
 
   private _buildFilterOptions(tenantDomain?: string): IUserFilterOptions {
@@ -311,6 +321,7 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
       hideDisabledAccounts: this.props.hideDisabledAccounts || false,
       hideNoJobTitle:       this.props.hideNoJobTitle       || false,
       hideNoDepartment:     this.props.hideNoDepartment     || false,
+      onlyLicensedUsers:    this.props.onlyLicensedUsers    || false,
     };
   }
 
@@ -348,14 +359,26 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
       this.props.dataSource || 'auto',
       filterOptions,
       this.props.dottedLineAttribute || '',
-      (this.props.customAttributes || []).map(c => c.graphField)
+      (this.props.customAttributes || []).map(c => c.graphField),
+      pageContext.user?.loginName || pageContext.user?.email || ''
     );
     this.setState(prev => ({ graphService: this._withExternalPeople(service), serviceGen: prev.serviceGen + 1 }));
   }
 
   private _withExternalPeople(service: GraphService): GraphService {
     this._applyExternalPeople(service);
+    this._checkDataComplete(service);
     return service;
+  }
+
+  // Once the directory has loaded, tell the user if the download stopped early.
+  // The load is shared with the views, so this adds no request.
+  private _checkDataComplete(service: GraphService): void {
+    service.getAllUsers().then(() => {
+      if (this._mounted && this.state.graphService === service) {
+        this.setState({ dataIncomplete: service.isDataIncomplete() });
+      }
+    }, () => { /* the views surface load errors themselves */ });
   }
 
   private _setMockSize = (size: MockCompanySize): void => {
@@ -399,6 +422,7 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
     }
     if (!this._mounted) return;
     this.setState(s => ({ isRefreshing: false, serviceGen: s.serviceGen + 1 }));
+    this._checkDataComplete(service);
   }
 
   private _openSettings = (): void => {
@@ -420,6 +444,17 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
     this.setState({ userSettings: settings });
   }
 
+  // The admin's fields minus any this reader switched off; the same array is returned while
+  // neither input changed, so the views don't see a new list on every render.
+  private _visibleAttributes(hidden: string[] | undefined): ICustomAttributeConfig[] {
+    const src = this.props.customAttributes || NO_ATTRIBUTES;
+    const memo = this._visibleAttrsMemo;
+    if (memo.src === src && memo.hidden === hidden) return memo.out;
+    const out = hidden && hidden.length ? src.filter(c => hidden.indexOf(c.id) < 0) : src;
+    this._visibleAttrsMemo = { src, hidden, out };
+    return out;
+  }
+
   private _persistSettings = (settings: IUserSettings): void => {
     // Only persist the font size when the user chose something other than the
     // admin default, so later changes to that default still reach them
@@ -432,7 +467,11 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
 
   public render(): React.ReactElement<ISmartOrgChartProps> {
     const { currentView, isSettingsOpen, graphService, userSettings, mockSize, serviceGen, isRefreshing } = this.state;
-    const { theme, accentColor, defaultLayout, logoUrl, companyName, directoryLabel, orgChartLabel } = this.props;
+    const { accentColor, defaultLayout, logoUrl, companyName, directoryLabel, orgChartLabel } = this.props;
+    // On an inverted host (a dark SharePoint section, or Teams dark/contrast) the
+    // default Modern theme would be a bright panel on a dark page, so it follows the
+    // host. A theme the admin picked on purpose is always respected.
+    const theme = this.props.theme === 'modern' && this.props.hostIsInverted ? 'dark' : this.props.theme;
     const meta        = getViewMeta(directoryLabel, orgChartLabel)[currentView];
     const resolvedLogoUrl = (() => {
       if (!logoUrl) return '';
@@ -505,6 +544,12 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
           </div>
         </div>
 
+        {this.state.dataIncomplete && (
+          <MessageBar messageBarType={MessageBarType.warning} isMultiline role="status">
+            {strings.Notice_DataIncomplete}
+          </MessageBar>
+        )}
+
         <ExternalBadgeContext.Provider value={this.props.showExternalBadge !== false}>
         <div className={styles.content}>
           {currentView === 'directory' && graphService && (
@@ -522,7 +567,7 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
               pageSize={this.props.pageSize}
               theme={theme}
               accentColor={accentColor}
-              customAttributes={this.props.customAttributes || []}
+              customAttributes={this._visibleAttributes(userSettings.hiddenFields)}
             />
           )}
 
@@ -533,13 +578,14 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
               instanceId={this._instanceId}
               locale={getEffectiveLocale(this.props.context)}
               topLevelUser={this.props.topLevelUser}
+              onTopLevelUserChosen={this.props.onTopLevelUserChosen}
               levelsBelow={this.props.levelsBelow}
               levelsAbove={userSettings.levelsAbove}
               showDepartment={userSettings.showDepartment}
               showOffice={userSettings.showOffice}
               theme={theme}
               accentColor={accentColor}
-              customAttributes={this.props.customAttributes || []}
+              customAttributes={this._visibleAttributes(userSettings.hiddenFields)}
               currentUserEmail={this.props.context?.pageContext?.user?.email || ''}
               compactCards={userSettings.compactCards}
               defaultLayout={defaultLayout || 'vertical'}
@@ -549,6 +595,7 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
               enableDeptFilter={this.props.enableDeptFilter !== false}
               enableUserFilter={this.props.enableUserFilter !== false}
               defaultZoom={this.props.defaultZoom ?? 0}
+              allowPdfExport={!this.props.isTeams}
             />
           )}
         </div>
@@ -557,6 +604,8 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
         <SettingsPanel
           isOpen={isSettingsOpen}
           settings={userSettings}
+          customAttributes={this.props.customAttributes || NO_ATTRIBUTES}
+          defaultSettings={buildDefaultSettings(this.props.defaultFontScale)}
           locale={getEffectiveLocale(this.props.context)}
           onDismiss={this._closeSettings}
           onSave={this._saveSettings}

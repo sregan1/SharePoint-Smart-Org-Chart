@@ -590,7 +590,8 @@ export class MockGraphService extends GraphService {
         jobTitle,
         department,
         officeLocation,
-        mobilePhone:       '',
+        // Most (not all) demo people have a mobile number, so empty values are exercised too
+        mobilePhone:       hashCode(email) % 4 === 0 ? '' : `+1 (555) 01${(100 + hashCode(email) % 100).toString().slice(1)}-${1000 + hashCode(email) % 9000}`,
         businessPhones:    phone ? [phone] : [],
         userPrincipalName: email,
         accountEnabled:    accountEnabled !== false,

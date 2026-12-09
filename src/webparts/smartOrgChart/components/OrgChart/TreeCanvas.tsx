@@ -31,6 +31,9 @@ const WHEEL_SENSITIVITY = 0.002;    // zoom factor exponent per wheel delta unit
 const WHEEL_MAX_DELTA = 100;        // clamp so one fast flick can't jump the zoom
 const WHEEL_LINE_PX = 16;           // deltaMode 1 (lines) → pixels
 const CAMERA_REPORT_MS = 400;       // quiet time before the camera position is reported
+const MINIMAP_W = 160;
+const MINIMAP_H = 110;
+const MINIMAP_MAX_CARDS = 4000;     // beyond this the overview stops drawing more cards
 
 export const clampZoom = (zoom: number): number => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
 
@@ -59,6 +62,7 @@ export class TreeCanvas extends React.Component<ITreeCanvasProps, { active: bool
     this.props.onViewport(el);
     el.addEventListener('wheel', this.wheel, { passive: false });
     this.observer = new ResizeObserver(() => {
+      this.scheduleMinimap(true);
       if (this.automatic) this.openView();
       else this.keepInView();   // the tree changed size under a manual camera
     });
@@ -90,12 +94,14 @@ export class TreeCanvas extends React.Component<ITreeCanvasProps, { active: bool
 
   public componentDidUpdate(prev: ITreeCanvasProps): void {
     if (prev.defaultZoom !== this.props.defaultZoom) { this.reset(); this.keepInView(); }
+    this.scheduleMinimap(true);   // cards may have been added, removed or moved
   }
 
   public componentWillUnmount(): void {
     this.viewport.current?.removeEventListener('wheel', this.wheel);
     this.observer?.disconnect();
     cancelAnimationFrame(this.frame);
+    cancelAnimationFrame(this.miniFrame);
     if (this.cameraTimer) {
       window.clearTimeout(this.cameraTimer);
       this.cameraTimer = 0;
@@ -180,8 +186,107 @@ export class TreeCanvas extends React.Component<ITreeCanvasProps, { active: bool
       if (this.content.current) {
         this.content.current.style.transform = `translate(${this.x}px, ${this.y}px) scale(${this.zoom})`;
       }
+      this.drawMinimap();
     });
   }
+
+  /* ── Minimap ── */
+
+  // Card boxes in content coordinates — re-measured only when the tree changes,
+  // not on every pan/zoom
+  private miniCards: Array<{ x: number; y: number; w: number; h: number }> = [];
+  private miniDirty = true;
+  private miniFrame = 0;
+  private miniDragging = false;
+
+  private scheduleMinimap(dirty: boolean): void {
+    if (dirty) this.miniDirty = true;
+    if (this.miniFrame || this.frame) return;   // a paint frame will draw it
+    this.miniFrame = requestAnimationFrame(() => { this.miniFrame = 0; this.drawMinimap(); });
+  }
+
+  private measureMiniCards(): void {
+    const c = this.content.current;
+    this.miniCards = [];
+    if (!c) return;
+    const cards = c.querySelectorAll('[data-soc-id]');
+    const limit = Math.min(cards.length, MINIMAP_MAX_CARDS);
+    for (let i = 0; i < limit; i++) {
+      const card = cards[i] as HTMLElement;
+      const center = this.cardCenter(card);
+      if (center) this.miniCards.push({ x: center.x - card.offsetWidth / 2, y: center.y - card.offsetHeight / 2, w: card.offsetWidth, h: card.offsetHeight });
+    }
+    this.miniDirty = false;
+  }
+
+  private drawMinimap(): void {
+    const canvas = this.mini.current;
+    const v = this.viewport.current;
+    const c = this.content.current;
+    if (!canvas || !v || !c || !c.offsetWidth || !c.offsetHeight) return;
+    // Only worth showing when part of the chart is out of view
+    const fits = c.offsetWidth * this.zoom <= v.clientWidth + 1 && c.offsetHeight * this.zoom <= v.clientHeight + 1;
+    canvas.style.display = fits ? 'none' : '';
+    if (fits) return;
+    if (this.miniDirty) this.measureMiniCards();
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== MINIMAP_W * dpr) { canvas.width = MINIMAP_W * dpr; canvas.height = MINIMAP_H * dpr; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, MINIMAP_W, MINIMAP_H);
+    const s = Math.min((MINIMAP_W - 8) / c.offsetWidth, (MINIMAP_H - 8) / c.offsetHeight);
+    const ox = (MINIMAP_W - c.offsetWidth * s) / 2;
+    const oy = (MINIMAP_H - c.offsetHeight * s) / 2;
+    ctx.fillStyle = '#9aa7b5';
+    this.miniCards.forEach(r => ctx.fillRect(ox + r.x * s, oy + r.y * s, Math.max(1.5, r.w * s), Math.max(1.5, r.h * s)));
+    ctx.strokeStyle = '#0f6cbd';
+    ctx.fillStyle = 'rgba(15, 108, 189, 0.12)';
+    ctx.lineWidth = 1.5;
+    const vx = ox + (-this.x / this.zoom) * s;
+    const vy = oy + (-this.y / this.zoom) * s;
+    const vw = (v.clientWidth / this.zoom) * s;
+    const vh = (v.clientHeight / this.zoom) * s;
+    ctx.fillRect(vx, vy, vw, vh);
+    ctx.strokeRect(vx, vy, vw, vh);
+  }
+
+  // Centers the view on the point clicked in the minimap
+  private minimapGo = (e: React.PointerEvent<HTMLCanvasElement>): void => {
+    const v = this.viewport.current;
+    const c = this.content.current;
+    if (!v || !c || !c.offsetWidth) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const s = Math.min((MINIMAP_W - 8) / c.offsetWidth, (MINIMAP_H - 8) / c.offsetHeight);
+    const ox = (MINIMAP_W - c.offsetWidth * s) / 2;
+    const oy = (MINIMAP_H - c.offsetHeight * s) / 2;
+    const cx = (e.clientX - r.left - ox) / s;
+    const cy = (e.clientY - r.top - oy) / s;
+    this.x = v.clientWidth / 2 - cx * this.zoom;
+    this.y = v.clientHeight / 2 - cy * this.zoom;
+    this.automatic = false;
+    this.paint();
+  };
+
+  private minimapDown = (e: React.PointerEvent<HTMLCanvasElement>): void => {
+    e.stopPropagation();
+    this.miniDragging = true;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    this.minimapGo(e);
+  };
+
+  private minimapMove = (e: React.PointerEvent<HTMLCanvasElement>): void => {
+    e.stopPropagation();
+    if (this.miniDragging) this.minimapGo(e);
+  };
+
+  private minimapUp = (e: React.PointerEvent<HTMLCanvasElement>): void => {
+    e.stopPropagation();
+    this.miniDragging = false;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
+
+  private mini = React.createRef<HTMLCanvasElement>();
 
   private center(zoom: number): void {
     const v = this.viewport.current;
@@ -398,6 +503,10 @@ export class TreeCanvas extends React.Component<ITreeCanvasProps, { active: bool
         }
       }}>
       <div ref={this.content} className={styles.canvasContent}>{this.props.children}</div>
+      <canvas ref={this.mini} className={styles.minimap} style={{ width: MINIMAP_W, height: MINIMAP_H, display: 'none' }}
+        title={strings.Chart_MinimapAria} aria-hidden="true"
+        onPointerDown={this.minimapDown} onPointerMove={this.minimapMove}
+        onPointerUp={this.minimapUp} onPointerCancel={this.minimapUp} />
       <div className={styles.canvasTouchControls}>
         <button type="button" aria-pressed={this.state.active}
           onClick={this.state.active ? this.deactivate : () => this.setState({ active: true })}>

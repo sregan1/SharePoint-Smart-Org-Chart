@@ -7,7 +7,7 @@
   "manifestVersion": 2,
   "requiresCustomScript": false,
   "supportedHosts": ["SharePointWebPart", "TeamsPersonalApp", "TeamsTab"],
-  "supportsThemeVariants": false,
+  "supportsThemeVariants": true,
   "supportsFullBleed": true,
   "preconfiguredEntries": [
     {
@@ -44,7 +44,8 @@
         "hideGuestUsers": true,
         "hideDisabledAccounts": true,
         "hideNoJobTitle": false,
-        "hideNoDepartment": false
+        "hideNoDepartment": false,
+        "onlyLicensedUsers": true
       }
     }
   ]

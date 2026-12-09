@@ -52,12 +52,24 @@ export class SettingsPanel extends React.Component<ISettingsPanelProps, ISetting
     this.props.onSave(this.state.draft);
   }
 
+  private _resetToDefaults = (): void => {
+    this.setState({ draft: { ...this.props.defaultSettings } });
+  }
+
+  private _toggleField = (id: string, show: boolean): void => {
+    this.setState(prev => {
+      const hidden = (prev.draft.hiddenFields || []).filter(x => x !== id);
+      if (!show) hidden.push(id);
+      return { draft: { ...prev.draft, hiddenFields: hidden } };
+    });
+  }
+
   private _reset = (): void => {
     this.setState({ draft: { ...this.props.settings } });
   }
 
   public render(): React.ReactElement {
-    const { isOpen, onDismiss, mockSize, onMockSizeChange, locale } = this.props;
+    const { isOpen, onDismiss, mockSize, onMockSizeChange, locale, customAttributes } = this.props;
     const { draft } = this.state;
 
     return (
@@ -71,7 +83,8 @@ export class SettingsPanel extends React.Component<ISettingsPanelProps, ISetting
           <div className={styles.footer}>
             <PrimaryButton text={strings.Settings_SaveButton} onClick={this._save} />
             <DefaultButton text={strings.Settings_CancelButton} onClick={onDismiss} style={{ marginLeft: 8 }} />
-            <DefaultButton text={strings.Settings_DiscardButton} onClick={this._reset} style={{ marginLeft: 'auto' }} />
+            <DefaultButton text={strings.Settings_ResetDefaultsButton} onClick={this._resetToDefaults} style={{ marginLeft: 'auto' }} />
+            <DefaultButton text={strings.Settings_DiscardButton} onClick={this._reset} style={{ marginLeft: 8 }} />
           </div>
         )}
       >
@@ -128,6 +141,15 @@ export class SettingsPanel extends React.Component<ISettingsPanelProps, ISetting
               onChange={(_, v) => this._update('showOffice', !!v)}
               inlineLabel
             />
+            {(customAttributes || []).filter(c => c.graphField && c.label && (c.showInDirectory || c.showInOrgChart || c.showOnChartCards)).map(c => (
+              <Toggle
+                key={c.id}
+                label={c.label}
+                checked={!(draft.hiddenFields || []).some(x => x === c.id)}
+                onChange={(_, v) => this._toggleField(c.id, !!v)}
+                inlineLabel
+              />
+            ))}
           </div>
 
           {/* ── Org Chart ── */}

@@ -1,4 +1,5 @@
 import { IUserSettings } from '../ISmartOrgChartProps';
+import { ICustomAttributeConfig } from '../../../../services/GraphService';
 
 export interface ISettingsPanelProps {
   isOpen: boolean;
@@ -8,4 +9,8 @@ export interface ISettingsPanelProps {
   onSave: (settings: IUserSettings) => void;
   mockSize?: number;
   onMockSizeChange?: (size: number) => void;
+  /** Admin-configured card fields, so readers can switch individual ones off */
+  customAttributes?: ICustomAttributeConfig[];
+  /** What Reset to defaults restores */
+  defaultSettings: IUserSettings;
 }

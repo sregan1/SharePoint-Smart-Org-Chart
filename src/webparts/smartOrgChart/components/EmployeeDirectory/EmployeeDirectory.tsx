@@ -3,10 +3,14 @@ import { Spinner, SpinnerSize } from '@fluentui/react/lib/Spinner';
 import { Icon } from '@fluentui/react/lib/Icon';
 import { SearchBox } from '@fluentui/react/lib/SearchBox';
 import { Dropdown, IDropdownOption } from '@fluentui/react/lib/Dropdown';
+import { IconButton } from '@fluentui/react/lib/Button';
+import { IContextualMenuProps } from '@fluentui/react/lib/ContextualMenu';
+import { downloadVCard, profileUrl, teamsCallUrl, teamsMeetingUrl } from '../contactActions';
 import { IGraphUser, PresenceAvailability, ICustomAttributeConfig } from '../../../../services/GraphService';
 import { IEmployeeDirectoryProps } from './IEmployeeDirectoryProps';
 import { exportDirectoryToExcel } from '../../../../services/PdfExportService';
 import { EXTERNAL_BADGE, ExternalBadgeContext, PRESENCE_COLOR, PRESENCE_LABEL, getInitials } from '../personUtils';
+import { ICardFieldContext, enabledCardFields, getCardFieldHref, getCardFieldIcon, getCardFieldValue } from '../cardFields';
 import { getAccentCssVars } from '../colorUtils';
 import { formatString } from '../localeUtils';
 import * as strings from 'SmartOrgChartWebPartStrings';
@@ -17,6 +21,9 @@ const OTHER_BUCKET = '#';
 const ALPHABET = ['All', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), OTHER_BUCKET];
 
 const SEARCH_DEBOUNCE_MS = 200;
+
+// Natural ordering for sortable columns, so "Floor 2" sorts before "Floor 10"
+const SORT_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 // Letters that don't decompose under NFD but read as a Latin base letter
 const SPECIAL_LETTERS: { [ch: string]: string } = {
@@ -56,13 +63,68 @@ interface IUserIndex {
   lastNameKey: string;
 }
 
+/** URL parameter names for the shareable Directory state (one Directory per page is assumed). */
+const URL_SEARCH = 'socq';
+const URL_LETTER = 'socl';
+const URL_DEPT = 'socd';
+const URL_OFFICE = 'soco';
+const URL_PAGE = 'socp';
+const URL_FIELD_PREFIX = 'socf_';
+
+function readUrlState(): Partial<IEmployeeDirectoryState> {
+  const out: Partial<IEmployeeDirectoryState> = {};
+  try {
+    const p = new URLSearchParams(window.location.search);
+    const q = p.get(URL_SEARCH);
+    if (q) { out.searchInput = q; out.searchQuery = q; }
+    const l = p.get(URL_LETTER);
+    if (l && !q && (l === OTHER_BUCKET || /^[A-Z]$/.test(l))) out.selectedLetter = l;
+    const d = p.getAll(URL_DEPT);
+    if (d.length) out.selectedDepartments = d;
+    const o = p.get(URL_OFFICE);
+    if (o) out.selectedOffice = o;
+    const pg = parseInt(p.get(URL_PAGE) || '', 10);
+    if (pg > 1) out.currentPage = pg;
+    const ff: { [id: string]: string[] } = {};
+    p.forEach((_, key) => {
+      if (key.indexOf(URL_FIELD_PREFIX) === 0 && !ff[key.slice(URL_FIELD_PREFIX.length)]) {
+        ff[key.slice(URL_FIELD_PREFIX.length)] = p.getAll(key);
+      }
+    });
+    if (Object.keys(ff).length) out.fieldFilters = ff;
+  } catch { /* ignore a malformed URL */ }
+  return out;
+}
+
+function writeUrlState(s: IEmployeeDirectoryState): void {
+  try {
+    const p = new URLSearchParams(window.location.search);
+    const drop: string[] = [];
+    p.forEach((_, key) => { if (key.indexOf(URL_FIELD_PREFIX) === 0) drop.push(key); });
+    [URL_SEARCH, URL_LETTER, URL_DEPT, URL_OFFICE, URL_PAGE, ...drop].forEach(k => p.delete(k));
+    if (s.searchQuery.trim()) p.set(URL_SEARCH, s.searchQuery.trim());
+    else if (s.selectedLetter !== 'All') p.set(URL_LETTER, s.selectedLetter);
+    s.selectedDepartments.forEach(d => p.append(URL_DEPT, d));
+    if (s.selectedOffice) p.set(URL_OFFICE, s.selectedOffice);
+    if (s.currentPage > 1) p.set(URL_PAGE, String(s.currentPage));
+    Object.keys(s.fieldFilters).forEach(id => s.fieldFilters[id].forEach(v => p.append(URL_FIELD_PREFIX + id, v)));
+    const qs = p.toString();
+    const next = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+    if (next !== window.location.pathname + window.location.search + window.location.hash) {
+      window.history.replaceState(window.history.state, '', next);
+    }
+  } catch { /* ignore */ }
+}
+
 interface IFilterCache {
   users: IGraphUser[];
   query: string;
   letter: string;
-  dept: string;
-  office: string;
+  /** departments + office + field filters, serialized */
+  filters: string;
   field: 'firstName' | 'lastName';
+  /** view mode + sort column + direction — sorting only applies to the list view */
+  sort: string;
   result: IGraphUser[];
 }
 
@@ -79,8 +141,13 @@ interface IEmployeeDirectoryState {
   presenceMap: Map<string, PresenceAvailability>;
   currentPage: number;
   viewMode: ViewMode;
-  selectedDepartment: string;
+  selectedDepartments: string[];
   selectedOffice: string;
+  /** Selected values per filterable field id */
+  fieldFilters: { [attrId: string]: string[] };
+  /** List view column the rows are sorted by ('' = the default order) */
+  sortKey: string;
+  sortDir: 'asc' | 'desc';
 }
 
 export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, IEmployeeDirectoryState> {
@@ -99,8 +166,13 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
   // Memoization — rebuilt only when their inputs change
   private _index: Map<string, IUserIndex> = new Map();
   private _indexUsers: IGraphUser[] | null = null;
+  private _indexAttrs: ICustomAttributeConfig[] | null = null;
   private _filterCache: IFilterCache | null = null;
   private _optionsUsers: IGraphUser[] | null = null;
+  private _optionsAttrs: ICustomAttributeConfig[] | null = null;
+  private _fieldOptions: { [attrId: string]: IDropdownOption[] } = {};
+  private _filterAttrsSource: ICustomAttributeConfig[] | null = null;
+  private _filterAttrs: ICustomAttributeConfig[] = [];
   private _deptOptions: IDropdownOption[] = [];
   private _officeOptions: IDropdownOption[] = [];
   // Admin-configured attributes visible in the Directory — recomputed only
@@ -115,7 +187,10 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
       selectedLetter: 'All', searchInput: '', searchQuery: '',
       photos: {}, presenceMap: new Map(), currentPage: 1,
       viewMode: readViewMode(props.instanceId),
-      selectedDepartment: '', selectedOffice: ''
+      selectedDepartments: [], selectedOffice: '',
+      fieldFilters: {},
+      sortKey: '', sortDir: 'asc',
+      ...readUrlState()
     };
   }
 
@@ -127,9 +202,26 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
     this._presenceInterval = window.setInterval(() => {
       this._refreshPresence().catch(() => { /* ignore */ });
     }, 60_000);
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
+  }
+
+  // Polling pauses while the tab is hidden (see _refreshPresence), so catch up
+  // right away when the user comes back instead of waiting for the next tick
+  private _onVisibilityChange = (): void => {
+    if (!document.hidden) this._refreshPresence().catch(() => { /* ignore */ });
   }
 
   public componentDidUpdate(prevProps: IEmployeeDirectoryProps, prevState: IEmployeeDirectoryState): void {
+    if (
+      prevState.searchQuery !== this.state.searchQuery ||
+      prevState.selectedLetter !== this.state.selectedLetter ||
+      prevState.currentPage !== this.state.currentPage ||
+      prevState.selectedDepartments !== this.state.selectedDepartments ||
+      prevState.selectedOffice !== this.state.selectedOffice ||
+      prevState.fieldFilters !== this.state.fieldFilters
+    ) {
+      writeUrlState(this.state);
+    }
     if (prevProps.alphabetFilterField !== this.props.alphabetFilterField) {
       this.setState({ selectedLetter: 'All', currentPage: 1 });
       return;
@@ -139,8 +231,9 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
       prevState.selectedLetter !== this.state.selectedLetter ||
       prevState.searchQuery !== this.state.searchQuery ||
       prevState.currentPage !== this.state.currentPage ||
-      prevState.selectedDepartment !== this.state.selectedDepartment ||
+      prevState.selectedDepartments !== this.state.selectedDepartments ||
       prevState.selectedOffice !== this.state.selectedOffice ||
+      prevState.fieldFilters !== this.state.fieldFilters ||
       prevProps.pageSize !== this.props.pageSize
     ) {
       const paged = this._getCurrentPageUsers();
@@ -157,6 +250,7 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
 
   public componentWillUnmount(): void {
     this._mounted = false;
+    document.removeEventListener('visibilitychange', this._onVisibilityChange);
     if (this._presenceInterval !== null) {
       window.clearInterval(this._presenceInterval);
       this._presenceInterval = null;
@@ -172,13 +266,20 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
   }
 
   private async _refreshPresence(): Promise<void> {
-    if (!this._mounted) return;
+    // Nobody is looking at a hidden tab — don't spend Graph calls on it
+    if (!this._mounted || document.hidden) return;
     // Only request presence for the page of users currently on screen
     const paged = this._getCurrentPageUsers();
     if (paged.length === 0) return;
     const result = await this.props.graphService.getPresence(paged.map(u => u.id));
+    if (!this._mounted) return;
+    // Most polls change nothing; skip the state update (and the re-render of
+    // every visible card) unless something actually did
+    const prev = this.state.presenceMap;
+    let changed = prev.size !== result.size;
+    if (!changed) result.forEach((v, k) => { if (prev.get(k) !== v) changed = true; });
     // Copy so a map the service keeps mutating can't change state behind React's back
-    if (this._mounted) this.setState({ presenceMap: new Map(result) });
+    if (changed) this.setState({ presenceMap: new Map(result) });
   }
 
   private _getCurrentPageUsers(): IGraphUser[] {
@@ -191,7 +292,12 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
 
   public exportExcel(): void {
     const { showEmail, showPhone, showDepartment, showOffice } = this.props;
-    exportDirectoryToExcel(this._getFilteredUsers(), { showEmail, showPhone, showDepartment, showOffice });
+    // The configured fields go in too, in the order they're shown
+    const extraColumns = this._getDirectoryAttributes().map(attr => ({
+      label: attr.label,
+      get: (u: IGraphUser) => this._getFieldValue(u, attr),
+    }));
+    exportDirectoryToExcel(this._getFilteredUsers(), { showEmail, showPhone, showDepartment, showOffice, extraColumns });
   }
 
   private async _loadUsers(): Promise<void> {
@@ -210,11 +316,21 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
   }
 
   private _buildIndex(users: IGraphUser[]): void {
-    if (this._indexUsers === users) return;
+    // The search text includes the configured card fields, so a change to
+    // which fields are shown must rebuild the index too (the array reference
+    // only changes when props.customAttributes does)
+    const attrs = this._getDirectoryAttributes();
+    if (this._indexUsers === users && this._indexAttrs === attrs) return;
+    // Searchable: anything a person would reasonably type for something they can
+    // see on a card. The direct-report count is left out — a number like "5"
+    // would match half the directory.
+    const searchAttrs = attrs.filter(a => a.graphField !== 'directReports');
     const index = new Map<string, IUserIndex>();
     users.forEach(u => {
+      const fieldValues = searchAttrs.map(a => this._getFieldValue(u, a));
       index.set(u.id, {
-        searchKey: [u.displayName, u.mail, u.jobTitle, u.department]
+        searchKey: [u.displayName, u.mail, u.jobTitle, u.department, u.officeLocation,
+                    u.userPrincipalName, u.mobilePhone, ...(u.businessPhones || []), ...fieldValues]
           .map(v => (v || '').toLowerCase())
           .join('\n'),
         firstLetter: letterBucket(this._getFirstName(u.displayName)),
@@ -224,6 +340,8 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
     });
     this._index = index;
     this._indexUsers = users;
+    this._indexAttrs = attrs;
+    this._filterCache = null;   // cached results were computed against the old index
   }
 
   private _enqueuePhotos(ids: string[]): void {
@@ -277,39 +395,83 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
     return user.mobilePhone || (user.businessPhones && user.businessPhones[0]) || '';
   }
 
-  /** Directory-visible custom attribute configs — memoized on the props array reference. */
+  /** Value of a configured field: a built-in (manager, phones, ...) or a custom Entra ID attribute. */
+  private _getFieldValue(user: IGraphUser, attr: ICustomAttributeConfig): string {
+    // Only the two org-data built-ins need the service; look them up just for those
+    const ctx: ICardFieldContext = {};
+    if (attr.graphField === 'manager') ctx.managerName = this.props.graphService.getManager(user.id)?.displayName;
+    else if (attr.graphField === 'directReports') ctx.directReportCount = this.props.graphService.getDirectReportCount(user.id);
+    return getCardFieldValue(user, attr.graphField, ctx);
+  }
+
+  private _fieldIcon(attr: ICustomAttributeConfig): string {
+    return getCardFieldIcon(attr.graphField);
+  }
+
+  private _fieldHref(attr: ICustomAttributeConfig, value: string): string | undefined {
+    return getCardFieldHref(attr.graphField, value);
+  }
+
+  /** Directory-visible configured fields, in the admin's order — memoized on the props array reference. */
   private _getDirectoryAttributes(): ICustomAttributeConfig[] {
     const { customAttributes } = this.props;
     if (this._dirAttrsSource !== customAttributes) {
-      this._dirAttrs = (customAttributes || []).filter(c => c.showInDirectory && c.graphField && c.label);
+      this._dirAttrs = enabledCardFields(customAttributes, 'directory');
       this._dirAttrsSource = customAttributes;
     }
     return this._dirAttrs;
   }
 
+  /** Fields the admin marked "Filter by this field" (department/office already have filters). */
+  private _getFilterableAttributes(): ICustomAttributeConfig[] {
+    const { customAttributes } = this.props;
+    if (this._filterAttrsSource !== customAttributes) {
+      this._filterAttrs = (customAttributes || []).filter(a =>
+        a.filterable && a.graphField && a.graphField !== 'department' && a.graphField !== 'officeLocation'
+        && a.graphField !== 'directReports');
+      this._filterAttrsSource = customAttributes;
+    }
+    return this._filterAttrs;
+  }
+
   /** Department and office dropdown options — rebuilt only when the user list changes. */
   private _ensureOptions(): void {
     const { users } = this.state;
-    if (this._optionsUsers === users) return;
+    const filterAttrs = this._getFilterableAttributes();
+    if (this._optionsUsers === users && this._optionsAttrs === filterAttrs) return;
+    this._optionsAttrs = filterAttrs;
+    this._fieldOptions = {};
+    filterAttrs.forEach(attr => {
+      const seen: { [k: string]: boolean } = {};
+      const vals: string[] = [];
+      users.forEach(u => { const v = this._getFieldValue(u, attr); if (v && !seen[v]) { seen[v] = true; vals.push(v); } });
+      this._fieldOptions[attr.id] = vals.sort(SORT_COLLATOR.compare).map(v => ({ key: v, text: v }));
+    });
     const collect = (get: (u: IGraphUser) => string | undefined): string[] => {
       const seen: { [k: string]: boolean } = {};
       const out: string[] = [];
       users.forEach(u => { const v = get(u); if (v && !seen[v]) { seen[v] = true; out.push(v); } });
       return out.sort();
     };
-    this._deptOptions = [{ key: '', text: strings.Directory_AllDepartments }, ...collect(u => u.department).map(d => ({ key: d, text: d }))];
+    this._deptOptions = collect(u => u.department).map(d => ({ key: d, text: d }));
     this._officeOptions = [{ key: '', text: strings.Directory_AllOffices }, ...collect(u => u.officeLocation).map(o => ({ key: o, text: o }))];
     this._optionsUsers = users;
   }
 
   private _getFilteredUsers(): IGraphUser[] {
-    const { users, selectedLetter, searchQuery, selectedDepartment, selectedOffice } = this.state;
+    const { users, selectedLetter, searchQuery, selectedDepartments, selectedOffice, fieldFilters,
+            viewMode, sortKey, sortDir } = this.state;
+    const filterAttrs = this._getFilterableAttributes();
+    const filtersKey = JSON.stringify([selectedDepartments, selectedOffice, fieldFilters,
+      filterAttrs.map(a => a.id)]);
     const { alphabetFilterField } = this.props;
     const query = searchQuery.trim().toLowerCase();
+    // Column sorting belongs to the list view; cards keep the alphabetical order
+    const sort = viewMode === 'list' && sortKey ? `${sortKey}|${sortDir}` : '';
 
     const c = this._filterCache;
-    if (c && c.users === users && c.query === query && c.letter === selectedLetter &&
-        c.dept === selectedDepartment && c.office === selectedOffice && c.field === alphabetFilterField) {
+    if (c && this._indexAttrs === this._getDirectoryAttributes() && c.users === users && c.query === query && c.letter === selectedLetter &&
+        c.filters === filtersKey && c.field === alphabetFilterField && c.sort === sort) {
       return c.result;
     }
 
@@ -330,8 +492,12 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
       });
     }
 
-    if (selectedDepartment) result = result.filter(u => u.department === selectedDepartment);
+    if (selectedDepartments.length) result = result.filter(u => selectedDepartments.indexOf(u.department || '') >= 0);
     if (selectedOffice) result = result.filter(u => u.officeLocation === selectedOffice);
+    filterAttrs.forEach(attr => {
+      const wanted = fieldFilters[attr.id];
+      if (wanted && wanted.length) result = result.filter(u => wanted.indexOf(this._getFieldValue(u, attr)) >= 0);
+    });
 
     // The list is ordered by first name as loaded; in Last Name mode reorder it so the
     // switch has a visible effect even with "All" selected
@@ -340,11 +506,69 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
       result = result.slice().sort((a, b) => key(a).localeCompare(key(b)));
     }
 
+    if (sort) {
+      // Compute each value once, then sort — empty values always go last,
+      // whichever direction is chosen
+      const dir = sortDir === 'desc' ? -1 : 1;
+      const values = new Map<string, string>();
+      result.forEach(u => values.set(u.id, this._sortValue(u, sortKey)));
+      result = result.slice().sort((a, b) => {
+        const va = values.get(a.id) || '';
+        const vb = values.get(b.id) || '';
+        if (!va !== !vb) return va ? -1 : 1;
+        return dir * SORT_COLLATOR.compare(va, vb);
+      });
+    }
+
     this._filterCache = {
-      users, query, letter: selectedLetter, dept: selectedDepartment,
-      office: selectedOffice, field: alphabetFilterField, result,
+      users, query, letter: selectedLetter, filters: filtersKey,
+      field: alphabetFilterField, sort, result,
     };
     return result;
+  }
+
+  /** The text a list column sorts by. Column keys: name, jobTitle, department, office, email, phone, or attr:<id>. */
+  private _sortValue(user: IGraphUser, key: string): string {
+    switch (key) {
+      case 'name':       return user.displayName || '';
+      case 'jobTitle':   return user.jobTitle || '';
+      case 'department': return user.department || '';
+      case 'office':     return user.officeLocation || '';
+      case 'email':      return user.mail || '';
+      case 'phone':      return this._getPhone(user);
+      default: {
+        const attr = this._getDirectoryAttributes().filter(a => 'attr:' + a.id === key)[0];
+        return attr ? this._getFieldValue(user, attr) : '';
+      }
+    }
+  }
+
+  /** Header click: ascending, then descending, then back to the default order. */
+  private _toggleSort = (key: string): void => {
+    this.setState(prev => {
+      if (prev.sortKey !== key) return { sortKey: key, sortDir: 'asc' as const, currentPage: 1 };
+      if (prev.sortDir === 'asc') return { sortKey: key, sortDir: 'desc' as const, currentPage: 1 };
+      return { sortKey: '', sortDir: 'asc' as const, currentPage: 1 };
+    });
+  }
+
+  /** A sortable list column header. */
+  private _renderSortableTh(key: string, label: string, title?: string): React.ReactElement {
+    const { sortKey, sortDir } = this.state;
+    const active = sortKey === key;
+    return (
+      <th
+        scope="col"
+        className={styles.listTh}
+        title={title}
+        aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      >
+        <button type="button" className={styles.listSortBtn} onClick={() => this._toggleSort(key)}>
+          {label}
+          <span className={styles.listSortIcon} aria-hidden="true">{active ? (sortDir === 'asc' ? '▲' : '▼') : ''}</span>
+        </button>
+      </th>
+    );
   }
 
   private _cancelSearchDebounce(): void {
@@ -377,7 +601,10 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
 
   private _clearFilters = (): void => {
     this._cancelSearchDebounce();
-    this.setState({ selectedDepartment: '', selectedOffice: '', selectedLetter: 'All', searchInput: '', searchQuery: '', currentPage: 1 });
+    this.setState({
+      selectedDepartments: [], selectedOffice: '', fieldFilters: {},
+      selectedLetter: 'All', searchInput: '', searchQuery: '', currentPage: 1,
+    });
   }
 
   private _setViewMode = (mode: ViewMode): void => {
@@ -446,6 +673,36 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
     return `https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(mail)}`;
   }
 
+  /** "More contact options" menu: call, schedule, vCard, profile card. */
+  private _renderContactMenu(user: IGraphUser, className: string): React.ReactElement | null {
+    const items: IContextualMenuProps['items'] = [];
+    if (user.mail) {
+      items.push(
+        { key: 'call', text: strings.Directory_ActionTeamsCall, iconProps: { iconName: 'Phone' },
+          href: teamsCallUrl(user.mail), target: '_blank' },
+        { key: 'meet', text: strings.Directory_ActionScheduleMeeting, iconProps: { iconName: 'Calendar' },
+          href: teamsMeetingUrl(user.mail), target: '_blank' },
+      );
+    }
+    items.push({ key: 'vcard', text: strings.Directory_ActionDownloadVCard, iconProps: { iconName: 'ContactCard' },
+      onClick: () => downloadVCard(user) });
+    const profile = profileUrl(user);
+    if (profile) {
+      items.push({ key: 'profile', text: strings.Directory_ActionOpenProfile, iconProps: { iconName: 'Contact' },
+        href: profile, target: '_blank' });
+    }
+    return (
+      <IconButton
+        className={className}
+        iconProps={{ iconName: 'More' }}
+        title={strings.Directory_ContactOptions}
+        ariaLabel={formatString(strings.Directory_ContactOptionsFor, { name: user.displayName })}
+        menuProps={{ items }}
+        menuIconProps={{ iconName: '' }}
+      />
+    );
+  }
+
   private _renderCardGrid(paged: IGraphUser[]): React.ReactElement {
     const { cardSize, showEmail, showPhone, showDepartment, showOffice } = this.props;
     const dirAttrs = this._getDirectoryAttributes();
@@ -454,7 +711,10 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
       <div ref={this._gridRef} className={`${styles.grid} ${styles[`size_${cardSize}`]}`}>
         {paged.map(user => {
           const phone = this._getPhone(user);
-          const visibleAttrs = dirAttrs.filter(a => !!(user.customAttributes && user.customAttributes[a.graphField]));
+          // Resolve each configured field once; the empty ones don't render
+          const visibleAttrs = dirAttrs
+            .map(attr => ({ attr, value: this._getFieldValue(user, attr) }))
+            .filter(f => !!f.value);
           const hasDetails =
             (showDepartment && !!user.department) ||
             (showOffice && !!user.officeLocation) ||
@@ -494,6 +754,7 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
                     <Icon iconName="Chat" aria-hidden="true" />
                   </a>
                 )}
+                {this._renderContactMenu(user, styles.chatBtn)}
               </div>
               {hasDetails && (
                 <div className={styles.cardDetails}>
@@ -521,12 +782,17 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
                       <a href={`tel:${phone}`} className={styles.link}>{phone}</a>
                     </div>
                   )}
-                  {visibleAttrs.map(attr => (
-                    <div className={styles.detail} key={attr.id} title={attr.label}>
-                      <Icon iconName="Tag" className={styles.detailIcon} />
-                      <span>{attr.label}: {user.customAttributes?.[attr.graphField]}</span>
-                    </div>
-                  ))}
+                  {visibleAttrs.map(({ attr, value }) => {
+                    const href = this._fieldHref(attr, value);
+                    return (
+                      <div className={styles.detail} key={attr.id} title={attr.label}>
+                        <Icon iconName={this._fieldIcon(attr)} className={styles.detailIcon} />
+                        {href
+                          ? <span>{attr.label}: <a href={href} className={styles.link}>{value}</a></span>
+                          : <span>{attr.label}: {value}</span>}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -545,15 +811,15 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
       <table className={styles.listTable}>
         <thead>
           <tr className={styles.listHead}>
-            <th scope="col" className={styles.listTh}>{strings.Directory_ColumnName}</th>
-            <th scope="col" className={styles.listTh}>{strings.Directory_ColumnJobTitle}</th>
-            {showDepartment && <th scope="col" className={styles.listTh}>{strings.Directory_ColumnDepartment}</th>}
-            {showOffice && <th scope="col" className={styles.listTh}>{strings.Directory_ColumnOffice}</th>}
+            {this._renderSortableTh('name', strings.Directory_ColumnName)}
+            {this._renderSortableTh('jobTitle', strings.Directory_ColumnJobTitle)}
+            {showDepartment && this._renderSortableTh('department', strings.Directory_ColumnDepartment)}
+            {showOffice && this._renderSortableTh('office', strings.Directory_ColumnOffice)}
             {dirAttrs.map(attr => (
-              <th scope="col" className={styles.listTh} key={attr.id} title={attr.label}>{attr.label}</th>
+              <React.Fragment key={attr.id}>{this._renderSortableTh('attr:' + attr.id, attr.label, attr.label)}</React.Fragment>
             ))}
-            {showEmail && <th scope="col" className={styles.listTh}>{strings.Directory_ColumnEmail}</th>}
-            {showPhone && <th scope="col" className={styles.listTh}>{strings.Directory_ColumnPhone}</th>}
+            {showEmail && this._renderSortableTh('email', strings.Directory_ColumnEmail)}
+            {showPhone && this._renderSortableTh('phone', strings.Directory_ColumnPhone)}
             <th scope="col" className={styles.listTh}><span className={styles.srOnly}>{strings.Directory_ColumnChat}</span></th>
           </tr>
         </thead>
@@ -584,11 +850,14 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
                 {showDepartment && <td className={styles.listTd}><span className={styles.listCell}>{user.department || '—'}</span></td>}
                 {showOffice && <td className={styles.listTd}><span className={styles.listCell}>{user.officeLocation || '—'}</span></td>}
                 {dirAttrs.map(attr => {
-                  const value = user.customAttributes && user.customAttributes[attr.graphField];
+                  const value = this._getFieldValue(user, attr);
+                  const href = this._fieldHref(attr, value);
                   return (
                     <td className={styles.listTd} key={attr.id}>
                       {value
-                        ? <span className={styles.listCustomAttrCell} title={value}>{value}</span>
+                        ? (href
+                          ? <a href={href} className={styles.listLink}>{value}</a>
+                          : <span className={styles.listCustomAttrCell} title={value}>{value}</span>)
                         : <span className={styles.listCell}>—</span>}
                     </td>
                   );
@@ -618,6 +887,7 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
                       <Icon iconName="Chat" aria-hidden="true" />
                     </a>
                   )}
+                  {this._renderContactMenu(user, styles.listChatBtn)}
                 </td>
               </tr>
             );
@@ -654,7 +924,7 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
 
   public render(): React.ReactElement {
     const { isLoading, error, selectedLetter, currentPage, searchInput,
-            viewMode, selectedDepartment, selectedOffice } = this.state;
+            viewMode, selectedDepartments, selectedOffice, fieldFilters } = this.state;
     const { pageSize } = this.props;
 
     if (isLoading) return (
@@ -673,7 +943,9 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
     const safePage = Math.min(currentPage, totalPages);
     const paged = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-    const activeFilters = (selectedDepartment ? 1 : 0) + (selectedOffice ? 1 : 0);
+    const filterAttrs = this._getFilterableAttributes();
+    const activeFilters = (selectedDepartments.length ? 1 : 0) + (selectedOffice ? 1 : 0) +
+      filterAttrs.filter(a => (fieldFilters[a.id] || []).length > 0).length;
     const hasSearch = !!searchInput.trim();
     const anythingToClear = activeFilters > 0 || selectedLetter !== 'All' || hasSearch;
 
@@ -702,16 +974,53 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
             underlined
           />
 
-          {deptOptions.length > 2 && (
+          {deptOptions.length > 1 && (
             <Dropdown
+              multiSelect
               placeholder={strings.Directory_ColumnDepartment}
               ariaLabel={strings.Directory_FilterByDepartmentAria}
-              selectedKey={selectedDepartment}
+              selectedKeys={selectedDepartments}
               options={deptOptions}
-              onChange={(_, o) => o && this.setState({ selectedDepartment: o.key as string, currentPage: 1 })}
+              onChange={(_, o) => {
+                if (!o) return;
+                const key = o.key as string;
+                this.setState(prev => ({
+                  selectedDepartments: o.selected
+                    ? [...prev.selectedDepartments, key]
+                    : prev.selectedDepartments.filter(k => k !== key),
+                  currentPage: 1,
+                }));
+              }}
               className={styles.filterDropdown}
             />
           )}
+
+          {filterAttrs.map(attr => {
+            const opts = this._fieldOptions[attr.id] || [];
+            if (opts.length < 2) return null;
+            return (
+              <Dropdown
+                key={attr.id}
+                multiSelect
+                placeholder={attr.label}
+                ariaLabel={formatString(strings.Directory_FilterByFieldAria, { field: attr.label })}
+                selectedKeys={fieldFilters[attr.id] || []}
+                options={opts}
+                onChange={(_, o) => {
+                  if (!o) return;
+                  const key = o.key as string;
+                  this.setState(prev => {
+                    const cur = prev.fieldFilters[attr.id] || [];
+                    return {
+                      fieldFilters: { ...prev.fieldFilters, [attr.id]: o.selected ? [...cur, key] : cur.filter(k => k !== key) },
+                      currentPage: 1,
+                    };
+                  });
+                }}
+                className={styles.filterDropdown}
+              />
+            );
+          })}
 
           {officeOptions.length > 2 && (
             <Dropdown

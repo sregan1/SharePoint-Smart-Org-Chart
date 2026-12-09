@@ -14,6 +14,7 @@ export interface IGraphUser {
   userPrincipalName: string;
   accountEnabled?: boolean;  // false = disabled / blocked sign-in
   userType?: string;         // 'Member' | 'Guest' | undefined
+  isLicensed?: boolean;      // has at least one assigned Microsoft 365 license (Graph data only; undefined = unknown)
   dottedManagerId?: string;  // secondary "dotted line" manager (resolved user id)
   // Admin-configured Entra ID attributes (see ICustomAttributeConfig), keyed by
   // graphField. Only populated for fields the admin configured; Search mode
@@ -48,6 +49,10 @@ export interface ICustomAttributeConfig {
   label: string;
   showInDirectory: boolean;
   showInOrgChart: boolean;
+  /** Directory: offer a multi-select filter on this field's values (ignored for department/office, which already have one) */
+  filterable?: boolean;
+  /** Org chart: also show this field as a line on each node card in the tree (kept to the first few, so cards stay compact) */
+  showOnChartCards?: boolean;
 }
 
 // An admin-added person who is not in the Microsoft 365 directory (contractor,
@@ -93,8 +98,25 @@ export function isExtensionAttributeField(field: string): boolean {
   return EXTENSION_ATTR_RE.test(field);
 }
 
+// Built-in card fields: already loaded for every user (or derived from the
+// loaded org data), so selecting one never adds anything to the Graph $select.
+//   manager           — display name of the person's (visible) manager
+//   mobilePhone       — mobile number only (the Phone toggle prefers it but falls back to business)
+//   businessPhone     — first business phone only
+//   department / officeLocation / mail / userPrincipalName — as stored on the user
+//   directReports     — number of direct reports (hidden when 0)
+// Only short single-line values belong here. Every one works with every data source.
+export const BUILTIN_CARD_FIELDS: string[] = [
+  'manager', 'mobilePhone', 'businessPhone', 'department', 'officeLocation',
+  'mail', 'userPrincipalName', 'directReports',
+];
+
+export function isBuiltInCardField(field: string): boolean {
+  return BUILTIN_CARD_FIELDS.indexOf(field) >= 0;
+}
+
 export function isValidCustomAttributeField(field: string): boolean {
-  return EXTENSION_ATTR_RE.test(field) || CUSTOM_ATTRIBUTE_ALLOWED_FIELDS.indexOf(field) >= 0;
+  return EXTENSION_ATTR_RE.test(field) || CUSTOM_ATTRIBUTE_ALLOWED_FIELDS.indexOf(field) >= 0 || isBuiltInCardField(field);
 }
 
 // Pulls the configured fields off a raw Graph user object (flat properties
@@ -131,6 +153,7 @@ export interface IRawUserData {
   objectIds:  Map<string, string>;    // userId → AAD object id (for presence)
   noPhotoIds: Set<string>;            // users known to have no profile photo
   fetchedAt:  number;                 // when this data came from the network
+  incomplete?: boolean;               // the download stopped early (paging limit), so some people are missing
 }
 
 // Serialized form stored in IndexedDB (plain arrays rather than Map/Set)
@@ -142,6 +165,7 @@ interface IPersistedUserData {
   dottedIds:  Array<[string, string]>;
   objectIds:  Array<[string, string]>;
   noPhotoIds: string[];
+  incomplete?: boolean;
 }
 
 interface IPresenceEntry {
@@ -161,6 +185,7 @@ interface IGraphDirectoryUser {
   businessPhones: string[];
   accountEnabled?: boolean;
   userType?: string;
+  assignedLicenses?: unknown[];
   manager?: { id: string; userPrincipalName: string; mail: string };
   onPremisesExtensionAttributes?: { [key: string]: string | null };
   // Admin-configured custom attributes (see CUSTOM_ATTRIBUTE_ALLOWED_FIELDS)
@@ -181,12 +206,13 @@ const SELECT_PROPS   = 'AccountName,DisplayName,PreferredName,JobTitle,Departmen
 const BATCH_SIZE = 500;
 const MAX_SEARCH_PAGES = 200;                // 100k users — guards against a paging loop
 const GRAPH_BATCH_LIMIT = 20;                // Graph JSON $batch request limit
+const SUPPLEMENT_CONCURRENCY = 4;            // unlicensed-reports $batch calls in flight at once
 const REPORT_SELECT_BASE = 'id,displayName,mail,jobTitle,department,officeLocation,mobilePhone,' +
-                           'businessPhones,userPrincipalName,accountEnabled,userType';
+                           'businessPhones,userPrincipalName,accountEnabled,userType,assignedLicenses';
 
 const DATA_TTL = 4 * 60 * 60_000;            // user data (memory + IndexedDB) lifetime
 const STALE_RETRY = 5 * 60_000;              // after a failed background refresh, keep stale data this long
-const CACHE_SCHEMA = 1;
+const CACHE_SCHEMA = 2;   // 2: users carry isLicensed
 
 export type DataSource = 'auto' | 'graph' | 'search';
 
@@ -197,6 +223,7 @@ export interface IUserFilterOptions {
   hideDisabledAccounts?: boolean; // hide accountEnabled === false
   hideNoJobTitle?: boolean;    // hide users with no jobTitle
   hideNoDepartment?: boolean;  // hide users with no department
+  onlyLicensedUsers?: boolean; // hide accounts with no Microsoft 365 license (rooms, shared mailboxes, service accounts)
 }
 
 // Copy without dottedManagerId, which _buildMaps sets per filter pass
@@ -204,6 +231,19 @@ function cloneUser(u: IGraphUser): IGraphUser {
   const copy: IGraphUser = { ...u };
   delete copy.dottedManagerId;
   return copy;
+}
+
+// Graph returns assignedLicenses as an array (direct and group-based licenses
+// both count). Anything else means the property wasn't returned — unknown.
+function licensedFlag(assigned: unknown): boolean | undefined {
+  return Array.isArray(assigned) ? assigned.length > 0 : undefined;
+}
+
+// One shared collator: localeCompare builds a new collation per call, which is
+// very slow when sorting tens of thousands of users
+const nameCollator = new Intl.Collator();
+function compareByName(a: IGraphUser, b: IGraphUser): number {
+  return nameCollator.compare(a.displayName || '', b.displayName || '');
 }
 
 function emptyRawData(): IRawUserData {
@@ -223,6 +263,7 @@ export class GraphService {
   private _client:         SPHttpClient | null;
   private _graphClient:    MSGraphClientV3 | undefined;
   private _webUrl:         string;
+  private _viewerLogin:    string;                               // signed-in user — SharePoint Search results are security-trimmed per viewer
   private _dataSource:     DataSource;
   private _filterOptions:  IUserFilterOptions;
   private _dottedLineAttribute: string;                          // AAD extension attribute holding the dotted-line manager
@@ -265,15 +306,18 @@ export class GraphService {
     dataSource: DataSource = 'auto',
     filterOptions: IUserFilterOptions = {},
     dottedLineAttribute = '',
-    customAttributeFields: string[] = []
+    customAttributeFields: string[] = [],
+    viewerLogin = ''
   ) {
+    this._viewerLogin   = (viewerLogin || '').toLowerCase();
     this._client        = client;
     this._webUrl        = webUrl.replace(/\/$/, '');
     this._graphClient   = graphClient;
     this._dataSource    = dataSource;
     this._filterOptions = filterOptions;
     this._dottedLineAttribute = dottedLineAttribute.trim();
-    this._customAttributeFields = (customAttributeFields || []).filter(isValidCustomAttributeField);
+    // Built-in card fields need no fetching, so they never reach $select
+    this._customAttributeFields = (customAttributeFields || []).filter(f => isValidCustomAttributeField(f) && !isBuiltInCardField(f));
   }
 
   /* ── Public API ──────────────────────────────────────────────────── */
@@ -311,19 +355,21 @@ export class GraphService {
     this._loadingPromise = null;
     this._staleRetryAt = 0;
     this._allUsersCache = null;
-    this._childrenMap = new Map();
-    this._managerMap = new Map();
-    this._dottedReportsMap = new Map();
-    this._byId = new Map();
-    this._byMail = new Map();
-    this._byUpn = new Map();
-    this._photoCache = new Map();
-    this._totalCountCache = new Map();
+    // The derived maps (children, managers, lookups, photos, counts) are
+    // deliberately kept: _buildMaps replaces them all when the reload lands, and
+    // until then the synchronous lookups (getManager, getDirectReportCount, ...)
+    // keep answering instead of going blank on every card.
     this._upnToObjectId = new Map();
     this._unresolvableUpns = new Set();
     this._presenceCache = new Map();
     const key = this._cacheKey();
     if (key) await cacheDelete(key);
+  }
+
+  // True when the last download stopped early (e.g. a tenant larger than the
+  // people-search paging limit), so some people are missing. Valid after load.
+  public isDataIncomplete(): boolean {
+    return !!(this._raw && this._raw.incomplete);
   }
 
   // When the current user data was fetched from the network (for data
@@ -366,24 +412,61 @@ export class GraphService {
     return (this._childrenMap.get(userId.toLowerCase()) || []).length;
   }
 
+  // Synchronous direct reports — only meaningful once the data has loaded.
+  public getReportsOf(userId: string): IGraphUser[] {
+    return (this._childrenMap.get(userId.toLowerCase()) || []).slice();
+  }
+
   // Everyone below this person at any depth, from the whole in-memory manager
   // graph — independent of how much of the tree has actually been expanded.
   // Memoized; the cache is cleared whenever _childrenMap is rebuilt.
   public getTotalReportCount(userId: string): number {
-    return this._computeTotalReportCount(userId.toLowerCase(), new Set<string>());
+    return this._computeTotalReportCount(userId.toLowerCase());
   }
 
-  private _computeTotalReportCount(id: string, guard: Set<string>): number {
-    const cached = this._totalCountCache.get(id);
+  // Iterative (explicit stack) so a very deep reporting chain — e.g. bad data —
+  // can't overflow the call stack. Every person visited gets memoized.
+  private _computeTotalReportCount(rootId: string): number {
+    const memo = this._totalCountCache;
+    const cached = memo.get(rootId);
     if (cached !== undefined) return cached;
-    if (guard.has(id)) return 0; // defense in depth — _breakManagerCycles should prevent this
-    guard.add(id);
-    const kids = this._childrenMap.get(id) || [];
-    let total = kids.length;
-    for (const kid of kids) total += this._computeTotalReportCount(kid.id.toLowerCase(), guard);
-    guard.delete(id);
-    this._totalCountCache.set(id, total);
-    return total;
+
+    interface IFrame { id: string; kids: IGraphUser[]; next: number; total: number }
+    const stack: IFrame[] = [];
+    const onPath = new Set<string>();
+    const open = (id: string): void => {
+      const kids = this._childrenMap.get(id) || [];
+      stack.push({ id, kids, next: 0, total: kids.length });
+      onPath.add(id);
+    };
+
+    open(rootId);
+    let result = 0;
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1];
+      if (frame.next < frame.kids.length) {
+        const kidId = frame.kids[frame.next++].id.toLowerCase();
+        const known = memo.get(kidId);
+        if (known !== undefined) { frame.total += known; continue; }
+        if (onPath.has(kidId)) continue; // defense in depth — _breakManagerCycles should prevent this
+        open(kidId);
+      } else {
+        stack.pop();
+        onPath.delete(frame.id);
+        memo.set(frame.id, frame.total);
+        result = frame.total;
+        const parent = stack[stack.length - 1];
+        if (parent) parent.total += frame.total;
+      }
+    }
+    return result;
+  }
+
+  // The person's (visible) manager. Synchronous, so only meaningful once the
+  // data has loaded — e.g. while rendering a list obtained from getAllUsers().
+  public getManager(userId: string): IGraphUser | undefined {
+    const mgrId = this._managerMap.get(userId.toLowerCase());
+    return mgrId ? this._byId.get(mgrId) : undefined;
   }
 
   public async getManagerChain(userId: string, levels: number): Promise<IGraphUser[]> {
@@ -423,6 +506,10 @@ export class GraphService {
     const graph = this._graphClient;
     if (!graph) return new Map();
     if (Date.now() < this._presenceFailedUntil) return this._presenceSnapshot();
+    // refresh() replaces the presence/object-id maps; a call that started before
+    // it must not write its (stale) results into the new ones
+    const gen = this._generation;
+    const presenceCache = this._presenceCache;
 
     // Object ids come with the Graph user download — let it finish first
     if (this._loadingPromise) {
@@ -446,9 +533,10 @@ export class GraphService {
     try {
       await this._ensureObjectIds(toFetch);
     } catch (err) {
-      this._presenceFailedUntil = Date.now() + this._presenceBackoff(err);
+      if (gen === this._generation) this._presenceFailedUntil = Date.now() + this._presenceBackoff(err);
       return this._presenceSnapshot();
     }
+    if (gen !== this._generation) return this._presenceSnapshot();
 
     // Build reverse map so we can key results back by UPN
     const objectIds: string[] = [];
@@ -467,16 +555,17 @@ export class GraphService {
           .version('v1.0')
           .post({ ids: objectIds.slice(i, i + CHUNK) });
         const presences: Array<{ id: string; availability: string }> = response?.value || [];
+        if (gen !== this._generation) break;
         this._presenceFailedUntil = 0;
         const fetchedAt = Date.now();
         for (const p of presences) {
           const upn = reverseMap.get(p.id);
-          if (upn) this._presenceCache.set(upn, { availability: this._normalizeAvailability(p.availability), fetchedAt });
+          if (upn) presenceCache.set(upn, { availability: this._normalizeAvailability(p.availability), fetchedAt });
         }
       } catch (err) {
         // Back off so the 60-second polls don't hammer Graph — long for a
         // missing Presence.Read.All permission, short for throttling/outages
-        this._presenceFailedUntil = Date.now() + this._presenceBackoff(err);
+        if (gen === this._generation) this._presenceFailedUntil = Date.now() + this._presenceBackoff(err);
         break;
       }
     }
@@ -506,7 +595,13 @@ export class GraphService {
     // so it must change the key too — otherwise a newly-added attribute would
     // silently stay blank until the cache's normal TTL expires.
     const attrs = this._customAttributeFields.slice().sort().join(',');
-    return `users|${this._webUrl.toLowerCase()}|${this._dataSource}|${this._dottedLineAttribute.toLowerCase()}|${attrs}`;
+    // The viewer is part of the key because Search results are security-trimmed
+    // per person (and Graph visibility can differ too) — on a shared browser
+    // profile one person must never be served another's cached directory.
+    // 'auto' resolves to a concrete source here, so data cached before Graph
+    // consent was granted (Search data) isn't reused once Graph becomes available.
+    const source = this._dataSource === 'auto' ? (this._graphClient ? 'auto-graph' : 'auto-search') : this._dataSource;
+    return `users|${this._webUrl.toLowerCase()}|${this._viewerLogin}|${source}|${this._dottedLineAttribute.toLowerCase()}|${attrs}`;
   }
 
   private _isStale(): boolean {
@@ -574,6 +669,7 @@ export class GraphService {
         objectIds:  new Map(rec.objectIds || []),
         noPhotoIds: new Set(rec.noPhotoIds || []),
         fetchedAt:  rec.fetchedAt,
+        incomplete: !!rec.incomplete,
       };
     } catch {
       return null;
@@ -596,6 +692,7 @@ export class GraphService {
         dottedIds:  mapToPairs(raw.dottedIds),
         objectIds:  mapToPairs(raw.objectIds),
         noPhotoIds,
+        incomplete: !!raw.incomplete,
       };
       cacheSet(key, rec).catch(() => undefined);
     } catch {
@@ -641,10 +738,10 @@ export class GraphService {
 
   protected _applyUserFilters(users: IGraphUser[]): IGraphUser[] {
     const { excludedPatterns, hideGuestUsers, hideDisabledAccounts,
-            hideNoJobTitle, hideNoDepartment } = this._filterOptions;
+            hideNoJobTitle, hideNoDepartment, onlyLicensedUsers } = this._filterOptions;
     const tenantDomain = (this._filterOptions.tenantDomain || '').toLowerCase();
     const hasFilters = tenantDomain || (excludedPatterns && excludedPatterns.length > 0) ||
-                       hideGuestUsers || hideDisabledAccounts || hideNoJobTitle || hideNoDepartment;
+                       hideGuestUsers || hideDisabledAccounts || hideNoJobTitle || hideNoDepartment || onlyLicensedUsers;
     if (!hasFilters) return users;
 
     return users.filter(user => {
@@ -652,6 +749,9 @@ export class GraphService {
       if (hideGuestUsers && user.userType === 'Guest') return false;
       if (hideNoJobTitle && !user.jobTitle) return false;
       if (hideNoDepartment && !user.department) return false;
+      // Only a known "no license" hides someone: Search data (and external people,
+      // which bypass these filters anyway) has no license info, so it stays visible
+      if (onlyLicensedUsers && user.isLicensed === false) return false;
       if (tenantDomain) {
         // Exact domain or any subdomain of it (e.g. uk.contoso.com)
         const emailDomain = ((user.mail || user.id || '').split('@')[1] || '').toLowerCase();
@@ -688,7 +788,7 @@ export class GraphService {
     const users = this._applyUserFilters(raw.users).map(cloneUser);
     if (externals.users.length > 0) {
       for (const ext of externals.users) users.push(cloneUser(ext));
-      users.sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
+      users.sort(compareByName);
     }
 
     // Display name is a last-resort manager lookup (SP Search sometimes stores
@@ -927,20 +1027,61 @@ export class GraphService {
   private async _fetchObjectIds(upns: string[]): Promise<void> {
     const graph = this._graphClient;
     if (!graph) return;
+    // Write into the maps that existed when the lookup started: if refresh()
+    // swaps them out mid-flight, the stale results land in the discarded maps
+    // instead of polluting the new ones
+    const upnToObjectId = this._upnToObjectId;
+    const unresolvable = this._unresolvableUpns;
     const CHUNK = 15;   // Graph limits the number of values in an 'in' filter
-    for (let i = 0; i < upns.length; i += CHUNK) {
-      const chunk = upns.slice(i, i + CHUNK);
+    const urlFor = (chunk: string[]): string => {
       const list = chunk.map(u => `'${u.replace(/'/g, "''")}'`).join(',');
-      const url = `/users?$filter=${encodeURIComponent(`userPrincipalName in (${list})`)}` +
-                  `&$select=id,userPrincipalName&$top=${CHUNK}`;
-      const response = await graph.api(url).version('v1.0').get();
-      const found: Array<{ id: string; userPrincipalName: string }> = response?.value || [];
+      return `/users?$filter=${encodeURIComponent(`userPrincipalName in (${list})`)}` +
+             `&$select=id,userPrincipalName&$top=${CHUNK}`;
+    };
+    const record = (chunk: string[], found: Array<{ id: string; userPrincipalName: string }>): void => {
       for (const u of found) {
-        if (u.id && u.userPrincipalName) this._upnToObjectId.set(u.userPrincipalName.toLowerCase(), u.id);
+        if (u.id && u.userPrincipalName) upnToObjectId.set(u.userPrincipalName.toLowerCase(), u.id);
       }
       // Remember misses (e.g. ids that aren't UPNs) so polls don't re-query them
       for (const upn of chunk) {
-        if (!this._upnToObjectId.has(upn)) this._unresolvableUpns.add(upn);
+        if (!upnToObjectId.has(upn)) unresolvable.add(upn);
+      }
+    };
+
+    const chunks: string[][] = [];
+    for (let i = 0; i < upns.length; i += CHUNK) chunks.push(upns.slice(i, i + CHUNK));
+
+    // Up to 20 lookups per $batch call instead of one round trip each —
+    // with hundreds of people on screen that is a handful of requests, not dozens
+    for (let i = 0; i < chunks.length; i += GRAPH_BATCH_LIMIT) {
+      let pending = chunks.slice(i, i + GRAPH_BATCH_LIMIT);
+      for (let attempt = 0; pending.length > 0 && attempt < 3; attempt++) {
+        const group = pending;
+        const requests = group.map((c, idx) => ({ id: String(idx), method: 'GET', url: urlFor(c) }));
+        const resp = await withRetry(() => graph.api('/$batch').version('v1.0').post({ requests }));
+        const responses: IBatchResponse[] = resp?.responses || [];
+
+        const retry: string[][] = [];
+        let waitMs = 0;
+        for (const r of responses) {
+          const chunk = group[Number(r.id)];
+          if (!chunk) continue;
+          if (r.status === 200) { record(chunk, r.body?.value || []); continue; }
+          if (r.status === 429 || r.status >= 500) {
+            retry.push(chunk);
+            const h = r.headers || {};
+            waitMs = Math.max(waitMs, parseRetryAfter(h['Retry-After'] || h['retry-after']) || 0);
+            continue;
+          }
+          // Anything else (e.g. 403, no permission) fails the lookup, so the
+          // caller's presence back-off applies, exactly as for a single request
+          throw createHttpError(`Object id lookup failed: ${r.status}`, r.status);
+        }
+        pending = retry;
+        if (pending.length > 0) {
+          if (attempt === 2) throw createHttpError('Object id lookup throttled', 429);
+          await sleep(Math.min(30_000, waitMs || 2000 * (attempt + 1)));
+        }
       }
     }
   }
@@ -1017,61 +1158,84 @@ export class GraphService {
           userPrincipalName: upn,
           accountEnabled:    rep.accountEnabled,
           userType:          rep.userType,
+          isLicensed:        licensedFlag(rep.assignedLicenses),
           customAttributes:  extractCustomAttributes(rep, this._customAttributeFields),
         });
       }
     };
 
     let denied = false;
-    try {
-      for (let i = 0; i < managerIds.length && !denied; i += GRAPH_BATCH_LIMIT) {
-        let pending = managerIds.slice(i, i + GRAPH_BATCH_LIMIT);
-        // Individually throttled requests inside a batch are retried a couple of times
-        for (let attempt = 0; pending.length > 0 && attempt < 3 && !denied; attempt++) {
-          const batchIds = pending;
-          const requests = batchIds.map((m, idx) => ({
-            id: String(idx),
-            method: 'GET',
-            url: `/users/${encodeURIComponent(m)}/directReports?$select=${this._reportSelect()}&$top=999`,
-          }));
-          const resp = await withRetry(() => graph.api('/$batch').version('v1.0').post({ requests }));
-          const responses: IBatchResponse[] = resp?.responses || [];
+    let gaveUp = 0;   // managers still throttled after every attempt
+    const processBatch = async (ids: string[]): Promise<void> => {
+      let pending = ids;
+      // Individually throttled requests inside a batch are retried a couple of times
+      for (let attempt = 0; pending.length > 0 && attempt < 3 && !denied; attempt++) {
+        const batchIds = pending;
+        const requests = batchIds.map((m, idx) => ({
+          id: String(idx),
+          method: 'GET',
+          url: `/users/${encodeURIComponent(m)}/directReports?$select=${this._reportSelect()}&$top=999`,
+        }));
+        const resp = await withRetry(() => graph.api('/$batch').version('v1.0').post({ requests }));
+        const responses: IBatchResponse[] = resp?.responses || [];
 
-          const throttled: string[] = [];
-          let waitMs = 0;
-          for (const r of responses) {
-            const managerId = batchIds[Number(r.id)];
-            if (!managerId) continue;
-            if (r.status === 401 || r.status === 403) { denied = true; break; }
-            if (r.status === 429 || r.status >= 500) {
-              throttled.push(managerId);
-              const h = r.headers || {};
-              waitMs = Math.max(waitMs, parseRetryAfter(h['Retry-After'] || h['retry-after']) || 0);
-              continue;
-            }
-            if (r.status !== 200) continue;   // 404 — external user, deleted account, etc.
-
-            addReports(managerId, r.body?.value || []);
-            let next = r.body?.['@odata.nextLink'];
-            while (next) {
-              const nextUrl: string = next;
-              const page = await withRetry(() => graph.api(nextUrl).get());
-              addReports(managerId, page?.value || []);
-              next = page?.['@odata.nextLink'];
-            }
+        const throttled: string[] = [];
+        let waitMs = 0;
+        for (const r of responses) {
+          const managerId = batchIds[Number(r.id)];
+          if (!managerId) continue;
+          // Not permitted — remember it, but keep going: the other responses in
+          // this batch may have succeeded and their data is still good
+          if (r.status === 401 || r.status === 403) { denied = true; continue; }
+          if (r.status === 429 || r.status >= 500) {
+            throttled.push(managerId);
+            const h = r.headers || {};
+            waitMs = Math.max(waitMs, parseRetryAfter(h['Retry-After'] || h['retry-after']) || 0);
+            continue;
           }
-          pending = throttled;
-          if (pending.length > 0 && !denied) await sleep(Math.min(30_000, waitMs || 2000 * (attempt + 1)));
+          if (r.status !== 200) continue;   // 404 — external user, deleted account, etc.
+
+          addReports(managerId, r.body?.value || []);
+          let next = r.body?.['@odata.nextLink'];
+          while (next) {
+            const nextUrl: string = next;
+            const page = await withRetry(() => graph.api(nextUrl).get());
+            addReports(managerId, page?.value || []);
+            next = page?.['@odata.nextLink'];
+          }
+        }
+        pending = throttled;
+        if (pending.length > 0 && !denied) {
+          if (attempt === 2) gaveUp += pending.length;
+          else await sleep(Math.min(30_000, waitMs || 2000 * (attempt + 1)));
         }
       }
+    };
+
+    try {
+      // A few batches in flight at once: with thousands of managers, strictly
+      // serial round trips would delay the first render by minutes. Kept small
+      // so it stays well inside Graph's throttling limits.
+      const batches: string[][] = [];
+      for (let i = 0; i < managerIds.length; i += GRAPH_BATCH_LIMIT) batches.push(managerIds.slice(i, i + GRAPH_BATCH_LIMIT));
+      let nextBatch = 0;
+      const worker = async (): Promise<void> => {
+        while (!denied && nextBatch < batches.length) {
+          await processBatch(batches[nextBatch++]);
+        }
+      };
+      const workers: Array<Promise<void>> = [];
+      for (let w = 0; w < Math.min(SUPPLEMENT_CONCURRENCY, batches.length); w++) workers.push(worker());
+      await Promise.all(workers);
     } catch (err) {
       const status = getErrorStatus(err);
       if (status === 401 || status === 403) denied = true;
       else console.warn('[SmartOrgChart] Could not supplement unlicensed users from Graph:', err);
     }
     if (denied) console.warn('[SmartOrgChart] Graph directReports not permitted — skipping unlicensed-user supplement.');
+    if (gaveUp > 0) console.warn(`[SmartOrgChart] ${gaveUp} manager(s) stayed throttled; their unlicensed reports may be missing until the next refresh.`);
 
-    if (added > 0) data.users.sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
+    if (added > 0) data.users.sort(compareByName);
   }
 
   private async _fetchUsersFromGraph(): Promise<IRawUserData> {
@@ -1085,7 +1249,7 @@ export class GraphService {
     const attrKey = this._dottedLineAttribute.toLowerCase();
     const flatCustomFields = this._customAttributeFields.filter(f => !isExtensionAttributeField(f));
     const needsExtensionAttrs = !!attrKey || this._customAttributeFields.some(isExtensionAttributeField);
-    let SELECT = 'id,displayName,mail,userPrincipalName,jobTitle,department,officeLocation,mobilePhone,businessPhones,accountEnabled,userType';
+    let SELECT = 'id,displayName,mail,userPrincipalName,jobTitle,department,officeLocation,mobilePhone,businessPhones,accountEnabled,userType,assignedLicenses';
     if (flatCustomFields.length > 0) SELECT += ',' + flatCustomFields.join(',');
     if (needsExtensionAttrs) SELECT += ',onPremisesExtensionAttributes';
     let url: string | null =
@@ -1138,6 +1302,7 @@ export class GraphService {
           userPrincipalName: upn,
           accountEnabled:    item.accountEnabled,
           userType:          item.userType,
+          isLicensed:        licensedFlag(item.assignedLicenses),
           customAttributes:  extractCustomAttributes(item, this._customAttributeFields),
         });
       }
@@ -1145,7 +1310,7 @@ export class GraphService {
       url = response?.['@odata.nextLink'] || null;
     }
 
-    data.users.sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
+    data.users.sort(compareByName);
     data.fetchedAt = Date.now();
     return data;
   }
@@ -1204,9 +1369,12 @@ export class GraphService {
       // nothing but repeats means paging has stopped advancing
       if (rows.length < BATCH_SIZE || (rows.length > 0 && duplicates === rows.length)) { complete = true; break; }
     }
-    if (!complete) console.warn(`[SmartOrgChart] People search stopped after ${MAX_SEARCH_PAGES} pages; results may be incomplete.`);
+    if (!complete) {
+      console.warn(`[SmartOrgChart] People search stopped after ${MAX_SEARCH_PAGES} pages; results may be incomplete.`);
+      data.incomplete = true;   // surfaced to the user via isDataIncomplete()
+    }
 
-    data.users.sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
+    data.users.sort(compareByName);
     data.fetchedAt = Date.now();
     return data;
   }

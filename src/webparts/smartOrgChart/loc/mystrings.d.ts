@@ -4,7 +4,6 @@ declare interface ISmartOrgChartWebPartStrings {
   PropertyPane_Group_General: string;
   PropertyPane_Group_Branding: string;
   PropertyPane_Group_VisualStyle: string;
-  PropertyPane_Group_DataSource: string;
   PropertyPane_Group_CustomAttributes: string;
   PropertyPane_Group_UserFilters: string;
   PropertyPane_Group_ExternalPeople: string;
@@ -23,6 +22,8 @@ declare interface ISmartOrgChartWebPartStrings {
   PropertyPane_LogoUrl_Label: string;
   PropertyPane_LogoUrl_Placeholder: string;
   PropertyPane_LogoUrl_Description: string;
+  PropertyPane_LogoUrl_Error: string;
+  PropertyPane_DottedLine_Error: string;
   PropertyPane_DirectoryLabel_Label: string;
   PropertyPane_OrgChartLabel_Label: string;
   PropertyPane_ViewLabel_Description: string;
@@ -82,6 +83,42 @@ declare interface ISmartOrgChartWebPartStrings {
   PropertyPane_CustomAttributes_RemoveAriaLabel: string;
   PropertyPane_CustomAttributes_ShowInDirectory: string;
   PropertyPane_CustomAttributes_ShowInOrgChart: string;
+  PropertyPane_CustomAttributes_FieldSelectPlaceholder: string;
+  PropertyPane_CustomAttributes_GroupBuiltIn: string;
+  PropertyPane_CustomAttributes_GroupStandard: string;
+  PropertyPane_CustomAttributes_GroupExtension: string;
+  PropertyPane_CustomAttributes_MoveUpTitle: string;
+  PropertyPane_CustomAttributes_MoveDownTitle: string;
+  PropertyPane_CustomAttributes_MoveUpAriaLabel: string;
+  PropertyPane_CustomAttributes_MoveDownAriaLabel: string;
+  CardField_Manager: string;
+  CardField_Mobile: string;
+  CardField_BusinessPhone: string;
+  CardField_Department: string;
+  CardField_Office: string;
+  CardField_Email: string;
+  CardField_Username: string;
+  CardField_DirectReports: string;
+  Notice_DataIncomplete: string;
+  Chart_DownloadPngTitle: string;
+  Chart_DownloadSvgTitle: string;
+  Chart_MinimapAria: string;
+  Directory_FilterByFieldAria: string;
+  Directory_ContactOptions: string;
+  Directory_ContactOptionsFor: string;
+  Directory_ActionTeamsCall: string;
+  Directory_ActionScheduleMeeting: string;
+  Directory_ActionDownloadVCard: string;
+  Directory_ActionOpenProfile: string;
+  PropertyPane_CustomAttributes_FilterBy: string;
+  PropertyPane_CustomAttributes_ShowOnCards: string;
+  PropertyPane_CustomAttributes_TreeLimitReached: string;
+  PropertyPane_CustomAttributes_SummaryFilter: string;
+  PropertyPane_CustomAttributes_SummaryTree: string;
+  PropertyPane_CustomAttributes_SummaryProfile: string;
+  PropertyPane_CustomAttributes_SummaryNowhere: string;
+  PropertyPane_CustomAttributes_SummaryShownOn: string;
+  PropertyPane_CustomAttributes_SummaryToggleTitle: string;
 
   // ── Property pane: External People ──
   PropertyPane_ExternalPeople_Note: string;
@@ -132,6 +169,10 @@ declare interface ISmartOrgChartWebPartStrings {
   PropertyPane_HideNoDept_Label: string;
   PropertyPane_HideNoDept_On: string;
   PropertyPane_HideNoDept_Off: string;
+  PropertyPane_OnlyLicensed_Label: string;
+  PropertyPane_OnlyLicensed_On: string;
+  PropertyPane_OnlyLicensed_Off: string;
+  PropertyPane_OnlyLicensed_Note: string;
 
   // ── Property pane: Org Chart ──
   PropertyPane_TopLevelUser_Label: string;
@@ -247,6 +288,7 @@ declare interface ISmartOrgChartWebPartStrings {
   Chart_MatchSingular: string;
   Chart_MatchPlural: string;
   Chart_ResultsListAria: string;
+  Chart_SearchMoreResults: string;
   Chart_ExpandAll: string;
   Chart_CollapseAll: string;
   Chart_Expanding: string;
@@ -366,6 +408,7 @@ declare interface ISmartOrgChartWebPartStrings {
   Settings_SaveButton: string;
   Settings_CancelButton: string;
   Settings_DiscardButton: string;
+  Settings_ResetDefaultsButton: string;
   Settings_SectionDirectory: string;
   Settings_AlphabetFilterByLabel: string;
   Settings_CardSizeLabel: string;

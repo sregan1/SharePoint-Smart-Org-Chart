@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { Icon } from '@fluentui/react/lib/Icon';
-import { IGraphUser, IOrgNode, PresenceAvailability } from '../../../../services/GraphService';
-import { EXTERNAL_BADGE, ExternalBadgeContext, PRESENCE_COLOR, getInitials } from '../personUtils';
+import { ICustomAttributeConfig, IGraphUser, IOrgNode, PresenceAvailability } from '../../../../services/GraphService';
+import { getCardFieldValue } from '../cardFields';
+import { EXTERNAL_BADGE, ExternalBadgeContext, PRESENCE_COLOR, PRESENCE_LABEL, getInitials } from '../personUtils';
 import { OrgChartTheme, getThemeTokens } from './orgTheme';
 import { formatString } from '../localeUtils';
 import * as strings from 'SmartOrgChartWebPartStrings';
@@ -11,7 +12,9 @@ import styles from './OrgChart.module.scss';
 
 export const PresenceDot: React.FC<{ status: PresenceAvailability | undefined }> = ({ status }) => {
   if (!status || status === 'Unknown') return null;
-  return <span className={styles.presenceDot} style={{ background: PRESENCE_COLOR[status] }} />;
+  // Color alone can't carry the status — screen readers and color-blind users get the text
+  const label = PRESENCE_LABEL[status] || status;
+  return <span className={styles.presenceDot} style={{ background: PRESENCE_COLOR[status] }} role="img" aria-label={label} title={label} />;
 };
 
 /* ── Node card ───────────────────────────── */
@@ -30,6 +33,8 @@ export interface IOrgNodeCardProps {
   totalReportCount: number;
   managerUser?: IGraphUser;
   compactCards: boolean;
+  /** Configured fields drawn as extra lines (stable reference, already capped) */
+  cardFields?: ICustomAttributeConfig[];
   /** 'tree': a treeitem in the tree layouts (roving tabindex). 'grid': an item in the drill-down grid. */
   variant: 'tree' | 'grid';
   /** Tree semantics (tree variant only) */
@@ -57,7 +62,7 @@ const fadeInPhoto = (e: React.SyntheticEvent<HTMLImageElement>): void => {
 
 const OrgNodeCardInner: React.FC<IOrgNodeCardProps> = ({
   node, photo, presence, showDepartment, showOffice, isExpanding, isHighlighted,
-  theme, accentColor, directReportCount, totalReportCount, managerUser, compactCards, variant,
+  theme, accentColor, directReportCount, totalReportCount, managerUser, compactCards, cardFields, variant,
   ariaLevel, ariaSetSize, ariaPosInSet, isTabStop,
   cardActionLabel, cornerActionLabel, cornerActionIcon, expandActionLabel,
   onToggle, onCardClick, onFocus, onItemFocus,
@@ -127,7 +132,9 @@ const OrgNodeCardInner: React.FC<IOrgNodeCardProps> = ({
 
       <div className={styles.nodeAvatar}>
         {photo
-          ? <img src={photo} alt="" className={styles.photo} style={{ opacity: 0, transition: 'opacity 0.35s ease' }} onLoad={fadeInPhoto} />
+          // Lazy: after Expand All the tree can hold thousands of cards, and without
+          // this the browser requests every photo at once instead of the visible ones
+          ? <img src={photo} alt="" className={styles.photo} loading="lazy" decoding="async" style={{ opacity: 0, transition: 'opacity 0.35s ease' }} onLoad={fadeInPhoto} />
           : <div className={styles.initials} style={{ background: t.accent, color: t.onAccent }} aria-hidden="true">{initials}</div>
         }
         <PresenceDot status={presence} />
@@ -147,6 +154,15 @@ const OrgNodeCardInner: React.FC<IOrgNodeCardProps> = ({
           {user.officeLocation}
         </div>
       )}
+      {cardFields && cardFields.map(attr => {
+        const value = getCardFieldValue(user, attr.graphField, {
+          managerName: managerUser?.displayName,
+          directReportCount,
+        });
+        return value
+          ? <div key={attr.id} className={styles.nodeDept} title={`${attr.label}: ${value}`}>{value}</div>
+          : null;
+      })}
       {!showDepartment && managerUser && !isGuest && !isDisabled && (
         <div className={styles.managerLine} style={{ color: t.managerLine }}>
           ↑ {managerUser.displayName.split(' ')[0]}
