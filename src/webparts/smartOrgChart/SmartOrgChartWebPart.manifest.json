@@ -39,6 +39,8 @@
         "enableStats": true,
         "enableDeptFilter": true,
         "enableUserFilter": true,
+        "enableDirectoryDeptFilter": true,
+        "enableDirectoryOfficeFilter": true,
         "dataSource": "auto",
         "dottedLineAttribute": "",
         "customAttributes": [],

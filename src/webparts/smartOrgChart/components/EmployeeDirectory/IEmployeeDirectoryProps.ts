@@ -14,6 +14,9 @@ export interface IEmployeeDirectoryProps {
   pageSize: number;
   /** Show the CSV/Excel download button (default true) */
   allowCsvExport?: boolean;
+  /** Show the department / office dropdown filters in the toolbar (default true) */
+  showDeptFilter?: boolean;
+  showOfficeFilter?: boolean;
   theme: OrgChartTheme;
   accentColor?: string;
   /** Admin-configured Entra ID attributes; only entries with showInDirectory apply here */

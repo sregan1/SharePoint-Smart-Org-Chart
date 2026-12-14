@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: '기본 조직도 레이아웃',
     PropertyPane_Layout_Drill: '드릴다운',
-    PropertyPane_Layout_Vertical: '위에서 아래로',
+    PropertyPane_Layout_Vertical: '조직도',
     PropertyPane_Layout_Horizontal: '왼쪽에서 오른쪽으로',
 
     // ── 속성 창: 데이터 원본 ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: '조직 통계 표시줄',
     PropertyPane_DeptFilter_Label: '부서 필터',
     PropertyPane_UserFilter_Label: '사용자 유형 필터(구성원/게스트)',
+    PropertyPane_DirectoryDeptFilter_Label: '부서 필터',
+    PropertyPane_DirectoryOfficeFilter_Label: '사무실 필터',
     PropertyPane_Visible: '표시',
     PropertyPane_Hidden: '숨김',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── 조직도 도구 모음 / 공통 차트 UI ──
     Chart_Layout_Drill: '드릴다운',
-    Chart_Layout_Vertical: '위에서 아래로',
+    Chart_Layout_Vertical: '조직도',
     Chart_Layout_Horizontal: '왼쪽에서 오른쪽으로',
     Chart_SearchPlaceholder: '직원 검색...',
     Chart_SearchAria: '직원 검색',

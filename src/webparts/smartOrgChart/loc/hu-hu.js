@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: 'Alapértelmezett szervezetiábra-elrendezés',
     PropertyPane_Layout_Drill: 'Lefúrás',
-    PropertyPane_Layout_Vertical: 'Fentről lefelé',
+    PropertyPane_Layout_Vertical: 'Szervezeti ábra',
     PropertyPane_Layout_Horizontal: 'Balról jobbra',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Szervezetistatisztika-sáv',
     PropertyPane_DeptFilter_Label: 'Osztályszűrő',
     PropertyPane_UserFilter_Label: 'Felhasználótípus-szűrő (tagok / vendégek)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Osztályszűrő',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Irodaszűrő',
     PropertyPane_Visible: 'Látható',
     PropertyPane_Hidden: 'Rejtett',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Lefúrás',
-    Chart_Layout_Vertical: 'Fentről lefelé',
+    Chart_Layout_Vertical: 'Szervezeti ábra',
     Chart_Layout_Horizontal: 'Balról jobbra',
     Chart_SearchPlaceholder: 'Munkatársak keresése...',
     Chart_SearchAria: 'Munkatársak keresése',

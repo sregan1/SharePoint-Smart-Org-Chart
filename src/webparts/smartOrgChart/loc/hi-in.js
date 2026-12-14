@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: 'डिफ़ॉल्ट Org Chart लेआउट',
     PropertyPane_Layout_Drill: 'ड्रिल-डाउन',
-    PropertyPane_Layout_Vertical: 'ऊपर से नीचे',
+    PropertyPane_Layout_Vertical: 'संगठन चार्ट',
     PropertyPane_Layout_Horizontal: 'बाएं से दाएं',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Org स्टैट्स बार',
     PropertyPane_DeptFilter_Label: 'विभाग फ़िल्टर',
     PropertyPane_UserFilter_Label: 'उपयोगकर्ता प्रकार फ़िल्टर (सदस्य / गेस्ट)',
+    PropertyPane_DirectoryDeptFilter_Label: 'विभाग फ़िल्टर',
+    PropertyPane_DirectoryOfficeFilter_Label: 'कार्यालय फ़िल्टर',
     PropertyPane_Visible: 'दृश्यमान',
     PropertyPane_Hidden: 'छिपा हुआ',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'ड्रिल-डाउन',
-    Chart_Layout_Vertical: 'ऊपर से नीचे',
+    Chart_Layout_Vertical: 'संगठन चार्ट',
     Chart_Layout_Horizontal: 'बाएं से दाएं',
     Chart_SearchPlaceholder: 'लोगों को खोजें...',
     Chart_SearchAria: 'लोगों को खोजें',

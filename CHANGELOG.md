@@ -4,6 +4,17 @@ All notable changes to Smart Org Chart are documented here.
 
 ---
 
+## [1.6.1] — 2026-12-14
+
+### Added
+- **Directory filter toggles** — the **Directory** group in the web part properties now has **Department filter** and **Office filter** toggles, so an admin can hide either dropdown in the Employee Directory toolbar. Both are on by default, so existing pages are unchanged.
+
+### Changed
+- **Layout names and icons** — the layout formerly called *Top Down* is now **Org Chart** and uses the org chart icon; **Drill-Down** now uses the down arrow. Left to Right is unchanged. The layout picker and the default layout setting use the new names and icons.
+- Translated the new and renamed strings in all 29 non-English locales.
+
+---
+
 ## [1.6.0] — 2026-12-08
 
 ### Added

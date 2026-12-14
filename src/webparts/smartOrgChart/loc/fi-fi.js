@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175 % – XXXL',
     PropertyPane_DefaultLayout_Label: 'Organisaatiokaavion oletusasettelu',
     PropertyPane_Layout_Drill: 'Poraudu syvemmälle',
-    PropertyPane_Layout_Vertical: 'Ylhäältä alas',
+    PropertyPane_Layout_Vertical: 'Organisaatiokaavio',
     PropertyPane_Layout_Horizontal: 'Vasemmalta oikealle',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Organisaation tilastopalkki',
     PropertyPane_DeptFilter_Label: 'Osastosuodatin',
     PropertyPane_UserFilter_Label: 'Käyttäjätyypin suodatin (jäsenet / vieraat)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Osastosuodatin',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Toimipistesuodatin',
     PropertyPane_Visible: 'Näkyvissä',
     PropertyPane_Hidden: 'Piilotettu',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Poraudu syvemmälle',
-    Chart_Layout_Vertical: 'Ylhäältä alas',
+    Chart_Layout_Vertical: 'Organisaatiokaavio',
     Chart_Layout_Horizontal: 'Vasemmalta oikealle',
     Chart_SearchPlaceholder: 'Hae henkilöitä...',
     Chart_SearchAria: 'Hae henkilöitä',

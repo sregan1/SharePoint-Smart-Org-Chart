@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: 'Standaardindeling van het organigram',
     PropertyPane_Layout_Drill: 'Detailweergave',
-    PropertyPane_Layout_Vertical: 'Van boven naar beneden',
+    PropertyPane_Layout_Vertical: 'Organigram',
     PropertyPane_Layout_Horizontal: 'Van links naar rechts',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Statistiekenbalk van de organisatie',
     PropertyPane_DeptFilter_Label: 'Afdelingsfilter',
     PropertyPane_UserFilter_Label: 'Filter voor gebruikerstype (leden / gasten)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Afdelingsfilter',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Kantoorfilter',
     PropertyPane_Visible: 'Zichtbaar',
     PropertyPane_Hidden: 'Verborgen',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Detailweergave',
-    Chart_Layout_Vertical: 'Van boven naar beneden',
+    Chart_Layout_Vertical: 'Organigram',
     Chart_Layout_Horizontal: 'Van links naar rechts',
     Chart_SearchPlaceholder: 'Personen zoeken...',
     Chart_SearchAria: 'Personen zoeken',

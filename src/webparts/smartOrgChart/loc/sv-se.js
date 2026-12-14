@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175 % — XXXL',
     PropertyPane_DefaultLayout_Label: 'Standardlayout för organisationsschema',
     PropertyPane_Layout_Drill: 'Nedborrning',
-    PropertyPane_Layout_Vertical: 'Uppifrån och ned',
+    PropertyPane_Layout_Vertical: 'Organisationsschema',
     PropertyPane_Layout_Horizontal: 'Vänster till höger',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Statistikfält för organisationen',
     PropertyPane_DeptFilter_Label: 'Avdelningsfilter',
     PropertyPane_UserFilter_Label: 'Filter för användartyp (medlemmar/gäster)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Avdelningsfilter',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Kontorsfilter',
     PropertyPane_Visible: 'Synlig',
     PropertyPane_Hidden: 'Dold',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Nedborrning',
-    Chart_Layout_Vertical: 'Uppifrån och ned',
+    Chart_Layout_Vertical: 'Organisationsschema',
     Chart_Layout_Horizontal: 'Vänster till höger',
     Chart_SearchPlaceholder: 'Sök personer...',
     Chart_SearchAria: 'Sök personer',

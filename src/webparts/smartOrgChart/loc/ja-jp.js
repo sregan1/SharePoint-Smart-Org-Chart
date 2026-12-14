@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% - XXXL',
     PropertyPane_DefaultLayout_Label: '既定の組織図レイアウト',
     PropertyPane_Layout_Drill: 'ドリルダウン',
-    PropertyPane_Layout_Vertical: 'トップダウン',
+    PropertyPane_Layout_Vertical: '組織図',
     PropertyPane_Layout_Horizontal: '左から右',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: '組織統計バー',
     PropertyPane_DeptFilter_Label: '部署フィルター',
     PropertyPane_UserFilter_Label: 'ユーザーの種類フィルター (メンバー / ゲスト)',
+    PropertyPane_DirectoryDeptFilter_Label: '部署フィルター',
+    PropertyPane_DirectoryOfficeFilter_Label: '勤務地フィルター',
     PropertyPane_Visible: '表示',
     PropertyPane_Hidden: '非表示',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'ドリルダウン',
-    Chart_Layout_Vertical: 'トップダウン',
+    Chart_Layout_Vertical: '組織図',
     Chart_Layout_Horizontal: '左から右',
     Chart_SearchPlaceholder: '人物を検索...',
     Chart_SearchAria: '人物を検索',

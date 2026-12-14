@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: 'Макет оргструктуры по умолчанию',
     PropertyPane_Layout_Drill: 'Детализация',
-    PropertyPane_Layout_Vertical: 'Сверху вниз',
+    PropertyPane_Layout_Vertical: 'Оргструктура',
     PropertyPane_Layout_Horizontal: 'Слева направо',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Панель статистики организации',
     PropertyPane_DeptFilter_Label: 'Фильтр по отделу',
     PropertyPane_UserFilter_Label: 'Фильтр типа пользователей (участники / гости)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Фильтр по отделу',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Фильтр по офису',
     PropertyPane_Visible: 'Показано',
     PropertyPane_Hidden: 'Скрыто',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Детализация',
-    Chart_Layout_Vertical: 'Сверху вниз',
+    Chart_Layout_Vertical: 'Оргструктура',
     Chart_Layout_Horizontal: 'Слева направо',
     Chart_SearchPlaceholder: 'Поиск сотрудников…',
     Chart_SearchAria: 'Поиск сотрудников',

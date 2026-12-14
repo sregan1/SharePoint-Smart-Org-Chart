@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: 'Προεπιλεγμένη διάταξη οργανογράμματος',
     PropertyPane_Layout_Drill: 'Ανάλυση κατά επίπεδο',
-    PropertyPane_Layout_Vertical: 'Από πάνω προς τα κάτω',
+    PropertyPane_Layout_Vertical: 'Οργανόγραμμα',
     PropertyPane_Layout_Horizontal: 'Από αριστερά προς τα δεξιά',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Γραμμή στατιστικών οργανισμού',
     PropertyPane_DeptFilter_Label: 'Φίλτρο τμήματος',
     PropertyPane_UserFilter_Label: 'Φίλτρο τύπου χρήστη (μέλη / επισκέπτες)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Φίλτρο τμήματος',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Φίλτρο γραφείου',
     PropertyPane_Visible: 'Ορατό',
     PropertyPane_Hidden: 'Κρυφό',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Ανάλυση κατά επίπεδο',
-    Chart_Layout_Vertical: 'Από πάνω προς τα κάτω',
+    Chart_Layout_Vertical: 'Οργανόγραμμα',
     Chart_Layout_Horizontal: 'Από αριστερά προς τα δεξιά',
     Chart_SearchPlaceholder: 'Αναζήτηση ατόμων...',
     Chart_SearchAria: 'Αναζήτηση ατόμων',

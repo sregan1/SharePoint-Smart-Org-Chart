@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: 'Bố cục sơ đồ tổ chức mặc định',
     PropertyPane_Layout_Drill: 'Duyệt theo cấp',
-    PropertyPane_Layout_Vertical: 'Từ trên xuống',
+    PropertyPane_Layout_Vertical: 'Sơ đồ tổ chức',
     PropertyPane_Layout_Horizontal: 'Từ trái sang phải',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Thanh thống kê tổ chức',
     PropertyPane_DeptFilter_Label: 'Bộ lọc phòng ban',
     PropertyPane_UserFilter_Label: 'Bộ lọc loại người dùng (thành viên / khách)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Bộ lọc phòng ban',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Bộ lọc văn phòng',
     PropertyPane_Visible: 'Hiển thị',
     PropertyPane_Hidden: 'Ẩn',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Duyệt theo cấp',
-    Chart_Layout_Vertical: 'Từ trên xuống',
+    Chart_Layout_Vertical: 'Sơ đồ tổ chức',
     Chart_Layout_Horizontal: 'Từ trái sang phải',
     Chart_SearchPlaceholder: 'Tìm kiếm người dùng...',
     Chart_SearchAria: 'Tìm kiếm người dùng',

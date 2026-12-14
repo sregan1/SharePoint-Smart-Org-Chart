@@ -14,8 +14,8 @@ import * as strings from 'SmartOrgChartWebPartStrings';
 import styles from './OrgChart.module.scss';
 
 const LAYOUT_ICON: Record<ChartLayout, string> = {
-  drill:      'Org',
-  vertical:   'Down',
+  drill:      'Down',
+  vertical:   'Org',
   horizontal: 'Forward',
 };
 

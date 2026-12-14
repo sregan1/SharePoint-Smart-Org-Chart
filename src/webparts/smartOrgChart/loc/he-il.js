@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: 'פריסת ברירת מחדל של התרשים הארגוני',
     PropertyPane_Layout_Drill: 'ניווט לעומק',
-    PropertyPane_Layout_Vertical: 'מלמעלה למטה',
+    PropertyPane_Layout_Vertical: 'תרשים ארגוני',
     PropertyPane_Layout_Horizontal: 'משמאל לימין',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'סרגל נתוני הארגון',
     PropertyPane_DeptFilter_Label: 'מסנן מחלקות',
     PropertyPane_UserFilter_Label: 'מסנן סוג משתמש (חברים / אורחים)',
+    PropertyPane_DirectoryDeptFilter_Label: 'מסנן מחלקות',
+    PropertyPane_DirectoryOfficeFilter_Label: 'מסנן משרדים',
     PropertyPane_Visible: 'גלוי',
     PropertyPane_Hidden: 'מוסתר',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'ניווט לעומק',
-    Chart_Layout_Vertical: 'מלמעלה למטה',
+    Chart_Layout_Vertical: 'תרשים ארגוני',
     Chart_Layout_Horizontal: 'משמאל לימין',
     Chart_SearchPlaceholder: 'חיפוש אנשים...',
     Chart_SearchAria: 'חיפוש אנשים',

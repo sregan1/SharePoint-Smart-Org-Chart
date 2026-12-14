@@ -204,6 +204,8 @@ declare interface ISmartOrgChartWebPartStrings {
   PropertyPane_Stats_Label: string;
   PropertyPane_DeptFilter_Label: string;
   PropertyPane_UserFilter_Label: string;
+  PropertyPane_DirectoryDeptFilter_Label: string;
+  PropertyPane_DirectoryOfficeFilter_Label: string;
   PropertyPane_Visible: string;
   PropertyPane_Hidden: string;
 

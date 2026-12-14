@@ -22,7 +22,7 @@ A SharePoint Framework web part that gives any SharePoint Online page a searchab
 | **A–Z filter** | Alphabet bar with a First Name / Last Name switch at its right end; Last Name also sorts the list by last name; your choice is remembered |
 | **Sortable list columns** | Click a list-view column heading to sort ascending, descending, or back to the default order |
 | **Your own list columns** | A **Columns** button in list view lets each reader hide, show and reorder the columns (name and chat stay put); saved per reader in the browser, with Reset to default |
-| **Department & office filters** | Dropdown filters appear automatically whenever more than one distinct value exists |
+| **Department & office filters** | Dropdown filters appear automatically whenever more than one distinct value exists; an admin can hide either one |
 | **Multi-select filters** | The department filter takes several values at once; fields marked **Filter by this field** get their own multi-select filter |
 | **Contact actions** | The **⋯** menu on each card/row: call in Teams, schedule a Teams meeting, download a vCard, open the Microsoft 365 profile |
 | **Shareable links** | Search, letter, filters, and page live in the page URL, so a filtered view can be bookmarked or shared (assumes one Directory per page) |
@@ -33,7 +33,7 @@ A SharePoint Framework web part that gives any SharePoint Online page a searchab
 
 | Feature | Detail |
 |---|---|
-| **Three layouts** | Top Down, Drill-Down, and Left to Right |
+| **Three layouts** | Org Chart, Drill-Down, and Left to Right |
 | **Lazy expand** | Branches fetched from Graph on demand when expanded |
 | **Expand All** | Loads and expands the full organization from Microsoft Graph in one click |
 | **Total & direct headcount** | Every card shows direct reports and, when larger, the total headcount below that person at every level |
@@ -83,8 +83,8 @@ A SharePoint Framework web part that gives any SharePoint Online page a searchab
 |---|---|
 | **Employee Directory** | **Org Chart — Drill-Down** |
 | ![Employee Directory card grid](docs/screenshots/03-directory-overview.png) | ![Org Chart drill-down view](docs/screenshots/06-orgchart-drill.png) |
-| **Top Down tree** | **Person profile card** |
-| ![Top Down tree layout](docs/screenshots/08-orgchart-vertical.png) | ![Person profile card with presence and action buttons](docs/screenshots/12-person-card.png) |
+| **Org Chart tree** | **Person profile card** |
+| ![Org Chart tree layout](docs/screenshots/08-orgchart-vertical.png) | ![Person profile card with presence and action buttons](docs/screenshots/12-person-card.png) |
 | **Department filter** | **Custom theme** |
 | ![Department filter dropdown](docs/screenshots/11-orgchart-deptfilter.png) | ![Custom theme org chart](docs/screenshots/15-theme-custom.png) |
 
@@ -204,7 +204,7 @@ All settings below are configured in the web part property pane (edit the page �
 |---|---|---|
 | **Chart Theme** | Modern | Modern, Minimal, Corporate, Dark, or Custom (pick your own accent color via a color picker, with a live contrast check) |
 | **Default Font Size** | 100% | Starting text scale for all users (75%–175%); users can override in preferences |
-| **Default Org Chart Layout** | Top Down | Top Down, Drill-Down, or Left to Right |
+| **Default Org Chart Layout** | Org Chart | Org Chart, Drill-Down, or Left to Right |
 
 ### Data Source
 
@@ -305,6 +305,8 @@ Show or hide the download buttons readers see. All are visible by default.
 
 | Setting | Default | Description |
 |---|---|---|
+| **Department filter** | On | Show the Directory's department dropdown |
+| **Office filter** | On | Show the Directory's office dropdown |
 | **Max employees per page** | 50 | Cards shown per page (10–200) |
 
 ### Demo

@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: 'Aspect implicit al organigramei',
     PropertyPane_Layout_Drill: 'Explorare ierarhică',
-    PropertyPane_Layout_Vertical: 'De sus în jos',
+    PropertyPane_Layout_Vertical: 'Organigramă',
     PropertyPane_Layout_Horizontal: 'De la stânga la dreapta',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Bară statistici organizație',
     PropertyPane_DeptFilter_Label: 'Filtru departament',
     PropertyPane_UserFilter_Label: 'Filtru tip utilizator (membri / invitați)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Filtru departament',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Filtru birou',
     PropertyPane_Visible: 'Vizibil',
     PropertyPane_Hidden: 'Ascuns',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Explorare ierarhică',
-    Chart_Layout_Vertical: 'De sus în jos',
+    Chart_Layout_Vertical: 'Organigramă',
     Chart_Layout_Horizontal: 'De la stânga la dreapta',
     Chart_SearchPlaceholder: 'Căutare persoane...',
     Chart_SearchAria: 'Căutare persoane',

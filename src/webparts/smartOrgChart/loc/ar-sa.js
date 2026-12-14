@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: 'التخطيط الافتراضي للمخطط التنظيمي',
     PropertyPane_Layout_Drill: 'التنقّل التدريجي',
-    PropertyPane_Layout_Vertical: 'من الأعلى إلى الأسفل',
+    PropertyPane_Layout_Vertical: 'المخطط التنظيمي',
     PropertyPane_Layout_Horizontal: 'من اليسار إلى اليمين',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'شريط إحصاءات المؤسسة',
     PropertyPane_DeptFilter_Label: 'عامل تصفية القسم',
     PropertyPane_UserFilter_Label: 'عامل تصفية نوع المستخدم (أعضاء/ضيوف)',
+    PropertyPane_DirectoryDeptFilter_Label: 'عامل تصفية القسم',
+    PropertyPane_DirectoryOfficeFilter_Label: 'عامل تصفية المكتب',
     PropertyPane_Visible: 'ظاهر',
     PropertyPane_Hidden: 'مخفي',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'التنقّل التدريجي',
-    Chart_Layout_Vertical: 'من الأعلى إلى الأسفل',
+    Chart_Layout_Vertical: 'المخطط التنظيمي',
     Chart_Layout_Horizontal: 'من اليسار إلى اليمين',
     Chart_SearchPlaceholder: 'البحث عن أشخاص...',
     Chart_SearchAria: 'البحث عن أشخاص',

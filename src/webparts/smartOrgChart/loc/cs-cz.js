@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175 % – XXXL',
     PropertyPane_DefaultLayout_Label: 'Výchozí rozložení organizačního schématu',
     PropertyPane_Layout_Drill: 'Postupné procházení',
-    PropertyPane_Layout_Vertical: 'Shora dolů',
+    PropertyPane_Layout_Vertical: 'Organizační schéma',
     PropertyPane_Layout_Horizontal: 'Zleva doprava',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Panel statistik organizace',
     PropertyPane_DeptFilter_Label: 'Filtr oddělení',
     PropertyPane_UserFilter_Label: 'Filtr typu uživatele (členové / hosté)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Filtr oddělení',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Filtr kanceláří',
     PropertyPane_Visible: 'Viditelné',
     PropertyPane_Hidden: 'Skryté',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Postupné procházení',
-    Chart_Layout_Vertical: 'Shora dolů',
+    Chart_Layout_Vertical: 'Organizační schéma',
     Chart_Layout_Horizontal: 'Zleva doprava',
     Chart_SearchPlaceholder: 'Hledat osoby...',
     Chart_SearchAria: 'Hledat osoby',

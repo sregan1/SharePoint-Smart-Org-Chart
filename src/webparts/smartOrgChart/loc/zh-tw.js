@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — 特加大 (XXXL)',
     PropertyPane_DefaultLayout_Label: '組織圖預設版面配置',
     PropertyPane_Layout_Drill: '逐層展開',
-    PropertyPane_Layout_Vertical: '由上而下',
+    PropertyPane_Layout_Vertical: '組織圖',
     PropertyPane_Layout_Horizontal: '由左至右',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: '組織統計列',
     PropertyPane_DeptFilter_Label: '部門篩選',
     PropertyPane_UserFilter_Label: '使用者類型篩選（成員／來賓）',
+    PropertyPane_DirectoryDeptFilter_Label: '部門篩選',
+    PropertyPane_DirectoryOfficeFilter_Label: '辦公室篩選',
     PropertyPane_Visible: '顯示',
     PropertyPane_Hidden: '隱藏',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: '逐層展開',
-    Chart_Layout_Vertical: '由上而下',
+    Chart_Layout_Vertical: '組織圖',
     Chart_Layout_Horizontal: '由左至右',
     Chart_SearchPlaceholder: '搜尋人員...',
     Chart_SearchAria: '搜尋人員',

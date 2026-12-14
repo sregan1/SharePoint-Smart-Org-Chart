@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — Максимальний',
     PropertyPane_DefaultLayout_Label: 'Макет організаційної схеми за замовчуванням',
     PropertyPane_Layout_Drill: 'Поглиблений перегляд',
-    PropertyPane_Layout_Vertical: 'Зверху вниз',
+    PropertyPane_Layout_Vertical: 'Організаційна схема',
     PropertyPane_Layout_Horizontal: 'Зліва направо',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Панель статистики організації',
     PropertyPane_DeptFilter_Label: 'Фільтр за відділом',
     PropertyPane_UserFilter_Label: 'Фільтр за типом користувача (учасники / гості)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Фільтр за відділом',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Фільтр за офісом',
     PropertyPane_Visible: 'Видимий',
     PropertyPane_Hidden: 'Прихований',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Поглиблений перегляд',
-    Chart_Layout_Vertical: 'Зверху вниз',
+    Chart_Layout_Vertical: 'Організаційна схема',
     Chart_Layout_Horizontal: 'Зліва направо',
     Chart_SearchPlaceholder: 'Пошук людей...',
     Chart_SearchAria: 'Пошук людей',

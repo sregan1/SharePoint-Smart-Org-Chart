@@ -1114,7 +1114,7 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
             underlined
           />
 
-          {deptOptions.length > 1 && (
+          {this.props.showDeptFilter !== false && deptOptions.length > 1 && (
             <Dropdown
               multiSelect
               placeholder={strings.Directory_ColumnDepartment}
@@ -1162,7 +1162,7 @@ export class EmployeeDirectory extends React.Component<IEmployeeDirectoryProps, 
             );
           })}
 
-          {officeOptions.length > 2 && (
+          {this.props.showOfficeFilter !== false && officeOptions.length > 2 && (
             <Dropdown
               placeholder={strings.Directory_ColumnOffice}
               ariaLabel={strings.Directory_FilterByOfficeAria}

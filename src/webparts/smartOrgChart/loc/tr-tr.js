@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '%175 — XXXL',
     PropertyPane_DefaultLayout_Label: 'Varsayılan Organizasyon Şeması Düzeni',
     PropertyPane_Layout_Drill: 'Detaya İnme',
-    PropertyPane_Layout_Vertical: 'Yukarıdan Aşağıya',
+    PropertyPane_Layout_Vertical: 'Organizasyon Şeması',
     PropertyPane_Layout_Horizontal: 'Soldan Sağa',
 
     // ── Özellik bölmesi: Veri Kaynağı ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Organizasyon istatistikleri çubuğu',
     PropertyPane_DeptFilter_Label: 'Departman filtresi',
     PropertyPane_UserFilter_Label: 'Kullanıcı türü filtresi (üyeler / konuklar)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Departman filtresi',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Ofis filtresi',
     PropertyPane_Visible: 'Görünür',
     PropertyPane_Hidden: 'Gizli',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Organizasyon şeması araç çubuğu / ortak şema arayüzü ──
     Chart_Layout_Drill: 'Detaya İnme',
-    Chart_Layout_Vertical: 'Yukarıdan Aşağıya',
+    Chart_Layout_Vertical: 'Organizasyon Şeması',
     Chart_Layout_Horizontal: 'Soldan Sağa',
     Chart_SearchPlaceholder: 'Kişi ara...',
     Chart_SearchAria: 'Kişi ara',

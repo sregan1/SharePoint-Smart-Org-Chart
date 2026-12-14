@@ -1,5 +1,5 @@
 # Smart Org Chart — User Guide
-**Version 1.6.0**
+**Version 1.6.1**
 
 Smart Org Chart is a SharePoint web part that gives your organization two complementary views of its people data: a searchable **Employee Directory** and an interactive **Org Chart**, both powered by Microsoft Graph.
 
@@ -68,7 +68,7 @@ Type in the search box above the alphabet bar to filter by name, job title, depa
 
 ### Department and office filters
 
-Dropdown filters for **Department** and **Office** appear in the toolbar whenever your organization has more than one distinct value for that field. **Department** lets you tick several departments at once. If your admin marked a [Custom Attribute](#custom-attributes) as **Filter by this field**, it gets its own multi-select dropdown too (for example City). Use **Clear** to reset every active filter (search, letter, department, office, and field filters) at once.
+Dropdown filters for **Department** and **Office** appear in the toolbar whenever your organization has more than one distinct value for that field. **Department** lets you tick several departments at once. If your admin marked a [Custom Attribute](#custom-attributes) as **Filter by this field**, it gets its own multi-select dropdown too (for example City). Your admin can hide the Department or Office dropdown. Use **Clear** to reset every active filter (search, letter, department, office, and field filters) at once.
 
 ### Contact actions
 
@@ -155,7 +155,7 @@ The vertical and horizontal tree layouts display the full loaded hierarchy simul
 
 **Panning:** Click and drag anywhere on the chart to move around in any direction — the chart behaves like a map and stays inside its frame, with no scrollbars.
 
-**Opening view:** a small organization opens fitted to the web part. A large one opens at a readable zoom (60%) looking at the top of the chart — the root card at the top-center of Top Down, or the top-left of Left to Right — instead of shrinking everything to an unreadable overview. Click **Fit entire chart** whenever you want the whole picture.
+**Opening view:** a small organization opens fitted to the web part. A large one opens at a readable zoom (60%) looking at the top of the chart — the root card at the top-center of Org Chart, or the top-left of Left to Right — instead of shrinking everything to an unreadable overview. Click **Fit entire chart** whenever you want the whole picture.
 
 **Zooming:** Turn the mouse wheel to zoom in or out around the pointer, use the **+** / **−** buttons in the toolbar, or type a percentage (1–150) into the zoom box. **Fit entire chart** shows the whole organization at once, and the reset button returns to the default zoom (Auto-fit, or whatever fixed zoom your admin has configured). Expanding a branch keeps your current view, and the chart remembers where you left it: when you come back to a tree layout or reload the page, it opens at the same position and zoom (re-centering on a different person, or using the reset button, starts fresh).
 
@@ -179,7 +179,7 @@ The toolbar appears above the chart and contains the following controls (some ma
 | **Expand All / Collapse All** | Right end of the toolbar, next to the zoom controls. Available in tree modes only. Expand All loads and shows the entire organization. |
 | **Find Me** | Centers the org chart on your own profile. |
 | **View from person…** | Type a name to temporarily re-root the chart at any person. The chart reloads from that person downward. Click the × to return to the default root. |
-| **View** | Opens the layout picker to switch between Top Down, Drill-Down, and Left to Right. |
+| **View** | Opens the layout picker to switch between Org Chart, Drill-Down, and Left to Right. |
 | **Stats bar** (chart icon) | Toggles a summary bar showing total people, members, guests, and departments. |
 | **Department filter** (tools icon) | Shows checkboxes to show only selected departments. A badge on the button shows how many filters are active. |
 | **User type filter** (funnel icon) | Toggles visibility of Regular members and Guest users. |
@@ -265,7 +265,7 @@ Click **Save** to apply changes. **Cancel** closes the panel without applying un
 Click the **Download or print** button in the org chart toolbar and choose **Download as PDF** to open the print dialog for the currently visible chart, then choose **Save as PDF** as the printer. (Allow pop-ups for the site if nothing opens. The button is hidden inside Microsoft Teams — use PNG, SVG, or CSV there.)
 
 - **Drill-Down mode:** exports the current person's header and their direct reports.
-- **Tree modes (Top Down / Left to Right):** exports all currently loaded and expanded nodes.
+- **Tree modes (Org Chart / Left to Right):** exports all currently loaded and expanded nodes.
 
 > To include deeper levels in the export, click **Expand All** in the toolbar before exporting.
 
@@ -312,7 +312,7 @@ Open the SharePoint property pane (**Edit** → click the web part → pencil ic
 |---|---|---|
 | **Chart Theme** | Modern, Minimal, Corporate, Dark, Custom | Color scheme for employee cards and the org chart. See [Themes](#9-themes). |
 | **Default Font Size** | 75% – 175% | Starting text scale for all users. Users can override this in their own Preferences. |
-| **Default Org Chart Layout** | Top Down, Drill-Down, Left to Right | The layout shown when a user opens the chart for the first time. Their choice is remembered after that. |
+| **Default Org Chart Layout** | Org Chart, Drill-Down, Left to Right | The layout shown when a user opens the chart for the first time. Their choice is remembered after that. |
 
 When **Chart Theme** is set to **Custom**, an accent-color picker appears with:
 - A color swatch, a hex text field, and separate R/G/B number fields — all stay in sync with each other.
@@ -436,6 +436,8 @@ Hiding the buttons removes the convenient exports; it does not stop someone from
 
 | Setting | Description |
 |---|---|
+| **Department filter** | Show or hide the Directory's department dropdown. On by default. |
+| **Office filter** | Show or hide the Directory's office dropdown. On by default. |
 | **Max employees per page** | How many employee cards to show per page (10–200). |
 
 ### Demo
@@ -502,4 +504,4 @@ Smart Org Chart's interface (labels, buttons, tooltips, error messages) is avail
 - **Hide room mailboxes:** If meeting rooms appear in the directory, add their naming pattern (e.g. `conf-`) to **Exclude accounts** in the property pane.
 - **See who's a big team vs. a big org:** The headcount shown on cards and profiles has two numbers — direct reports and total reports across every level below them — so you can tell a manager with a small direct team but a large overall organization apart from an individual contributor.
 - **Data feels stale?** Click **Refresh data** in the header bar to force a reload instead of waiting for the local cache to expire.
-- **Navigate the tree with a keyboard:** In the Top Down or Left to Right layouts, click a card once and then use the arrow keys to move around without a mouse.
+- **Navigate the tree with a keyboard:** In the Org Chart or Left to Right layouts, click a card once and then use the arrow keys to move around without a mouse.

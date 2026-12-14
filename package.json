@@ -1,6 +1,6 @@
 {
   "name": "sharepoint-smart-org-chart",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "engines": {
     "node": ">=18.17.1 <19.0.0"
@@ -11,7 +11,7 @@
     "workbench": "gulp clean && gulp serve",
     "clean": "gulp clean",
     "package": "gulp bundle --ship && gulp package-solution --ship",
-    "ship": "npm run clean && npm run package",
+    "ship": "gulp clean && gulp bundle --ship && gulp package-solution --ship",
     "serve": "gulp serve",
     "demo:screenshots": "node demo/take-screenshots.js",
     "test:navigation": "webpack --config demo/webpack.demo.config.js && node tests/tree-navigation.cjs",
@@ -58,6 +58,12 @@
     "style-loader": "^4.0.0",
     "ts-loader": "^9.5.7",
     "typescript": "4.7.4",
+    "webpack": "^5.107.1",
     "webpack-cli": "^6.0.1"
+  },
+  "pnpm": {
+    "overrides": {
+      "@types/node": "10.17.13"
+    }
   }
 }

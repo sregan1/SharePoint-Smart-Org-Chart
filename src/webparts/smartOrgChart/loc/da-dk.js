@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175 % – XXXL',
     PropertyPane_DefaultLayout_Label: 'Standardlayout for organisationsdiagram',
     PropertyPane_Layout_Drill: 'Drilldown',
-    PropertyPane_Layout_Vertical: 'Oppefra og ned',
+    PropertyPane_Layout_Vertical: 'Organisationsdiagram',
     PropertyPane_Layout_Horizontal: 'Fra venstre mod højre',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Statistiklinje for organisation',
     PropertyPane_DeptFilter_Label: 'Afdelingsfilter',
     PropertyPane_UserFilter_Label: 'Filter for brugertype (medlemmer/gæster)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Afdelingsfilter',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Kontorfilter',
     PropertyPane_Visible: 'Synlig',
     PropertyPane_Hidden: 'Skjult',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Drilldown',
-    Chart_Layout_Vertical: 'Oppefra og ned',
+    Chart_Layout_Vertical: 'Organisationsdiagram',
     Chart_Layout_Horizontal: 'Fra venstre mod højre',
     Chart_SearchPlaceholder: 'Søg efter personer...',
     Chart_SearchAria: 'Søg efter personer',

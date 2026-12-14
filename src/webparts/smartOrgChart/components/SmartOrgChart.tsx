@@ -592,6 +592,8 @@ export class SmartOrgChart extends React.Component<ISmartOrgChartProps, ISmartOr
               showOffice={userSettings.showOffice}
               pageSize={this.props.pageSize}
               allowCsvExport={this.props.allowCsvDownload !== false}
+              showDeptFilter={this.props.enableDirectoryDeptFilter !== false}
+              showOfficeFilter={this.props.enableDirectoryOfficeFilter !== false}
               theme={theme}
               accentColor={accentColor}
               customAttributes={this._visibleAttributes(userSettings.hiddenFields)}

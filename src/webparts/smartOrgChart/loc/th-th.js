@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: 'เค้าโครงแผนผังองค์กรเริ่มต้น',
     PropertyPane_Layout_Drill: 'เจาะลึกทีละระดับ',
-    PropertyPane_Layout_Vertical: 'บนลงล่าง',
+    PropertyPane_Layout_Vertical: 'แผนผังองค์กร',
     PropertyPane_Layout_Horizontal: 'ซ้ายไปขวา',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'แถบสถิติองค์กร',
     PropertyPane_DeptFilter_Label: 'ตัวกรองแผนก',
     PropertyPane_UserFilter_Label: 'ตัวกรองประเภทผู้ใช้ (สมาชิก / ผู้ใช้ภายนอก)',
+    PropertyPane_DirectoryDeptFilter_Label: 'ตัวกรองแผนก',
+    PropertyPane_DirectoryOfficeFilter_Label: 'ตัวกรองสำนักงาน',
     PropertyPane_Visible: 'แสดง',
     PropertyPane_Hidden: 'ซ่อน',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'เจาะลึกทีละระดับ',
-    Chart_Layout_Vertical: 'บนลงล่าง',
+    Chart_Layout_Vertical: 'แผนผังองค์กร',
     Chart_Layout_Horizontal: 'ซ้ายไปขวา',
     Chart_SearchPlaceholder: 'ค้นหาบุคคล...',
     Chart_SearchAria: 'ค้นหาบุคคล',

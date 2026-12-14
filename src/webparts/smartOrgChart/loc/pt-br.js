@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: 'Layout Padrão do Organograma',
     PropertyPane_Layout_Drill: 'Detalhamento',
-    PropertyPane_Layout_Vertical: 'De Cima para Baixo',
+    PropertyPane_Layout_Vertical: 'Organograma',
     PropertyPane_Layout_Horizontal: 'Da Esquerda para a Direita',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Barra de estatísticas da organização',
     PropertyPane_DeptFilter_Label: 'Filtro de departamento',
     PropertyPane_UserFilter_Label: 'Filtro de tipo de usuário (membros / convidados)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Filtro de departamento',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Filtro de escritório',
     PropertyPane_Visible: 'Visível',
     PropertyPane_Hidden: 'Oculto',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Detalhamento',
-    Chart_Layout_Vertical: 'De Cima para Baixo',
+    Chart_Layout_Vertical: 'Organograma',
     Chart_Layout_Horizontal: 'Da Esquerda para a Direita',
     Chart_SearchPlaceholder: 'Pesquisar pessoas...',
     Chart_SearchAria: 'Pesquisar pessoas',

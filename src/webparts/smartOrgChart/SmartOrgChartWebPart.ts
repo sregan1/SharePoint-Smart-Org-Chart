@@ -75,6 +75,9 @@ export interface ISmartOrgChartWebPartProps {
   enableStats: boolean;
   enableDeptFilter: boolean;
   enableUserFilter: boolean;
+  // Directory toolbar filters
+  enableDirectoryDeptFilter: boolean;
+  enableDirectoryOfficeFilter: boolean;
   defaultZoom: number;
   defaultFontScale: number;
   // Data
@@ -127,6 +130,8 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
     if (p.enableStats        === undefined) p.enableStats        = true;
     if (p.enableDeptFilter   === undefined) p.enableDeptFilter   = true;
     if (p.enableUserFilter   === undefined) p.enableUserFilter   = true;
+    if (p.enableDirectoryDeptFilter   === undefined) p.enableDirectoryDeptFilter   = true;
+    if (p.enableDirectoryOfficeFilter === undefined) p.enableDirectoryOfficeFilter = true;
     // Visual style defaults
     if (p.theme         === undefined) p.theme         = 'modern';
     if (p.accentColor   === undefined) p.accentColor   = '#0078d4';
@@ -215,6 +220,8 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
       enableStats: this.properties.enableStats !== false,
       enableDeptFilter: this.properties.enableDeptFilter !== false,
       enableUserFilter: this.properties.enableUserFilter !== false,
+      enableDirectoryDeptFilter: this.properties.enableDirectoryDeptFilter !== false,
+      enableDirectoryOfficeFilter: this.properties.enableDirectoryOfficeFilter !== false,
       dataSource: this.properties.dataSource || 'auto',
       dottedLineAttribute: this.properties.dottedLineAttribute || '',
       customAttributes: this.properties.customAttributes || [],
@@ -1745,8 +1752,8 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
                 PropertyPaneChoiceGroup('defaultLayout', {
                   label: strings.PropertyPane_DefaultLayout_Label,
                   options: [
-                    { key: 'vertical',   text: strings.PropertyPane_Layout_Vertical,   iconProps: { officeFabricIconFontName: 'Down' } },
-                    { key: 'drill',      text: strings.PropertyPane_Layout_Drill,      iconProps: { officeFabricIconFontName: 'Org' } },
+                    { key: 'vertical',   text: strings.PropertyPane_Layout_Vertical,   iconProps: { officeFabricIconFontName: 'Org' } },
+                    { key: 'drill',      text: strings.PropertyPane_Layout_Drill,      iconProps: { officeFabricIconFontName: 'Down' } },
                     { key: 'horizontal', text: strings.PropertyPane_Layout_Horizontal, iconProps: { officeFabricIconFontName: 'Forward' } },
                   ]
                 }),
@@ -1960,6 +1967,16 @@ export default class SmartOrgChartWebPart extends BaseClientSideWebPart<ISmartOr
               groupName: strings.PropertyPane_Group_Directory,
               isCollapsed: true,
               groupFields: [
+                PropertyPaneToggle('enableDirectoryDeptFilter', {
+                  label: strings.PropertyPane_DirectoryDeptFilter_Label,
+                  onText: strings.PropertyPane_Visible,
+                  offText: strings.PropertyPane_Hidden
+                }),
+                PropertyPaneToggle('enableDirectoryOfficeFilter', {
+                  label: strings.PropertyPane_DirectoryOfficeFilter_Label,
+                  onText: strings.PropertyPane_Visible,
+                  offText: strings.PropertyPane_Hidden
+                }),
                 ({
                   type: PropertyPaneFieldType.Custom,
                   targetProperty: 'pageSize',

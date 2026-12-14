@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: 'Default Org Chart Layout',
     PropertyPane_Layout_Drill: 'Drill-Down',
-    PropertyPane_Layout_Vertical: 'Top Down',
+    PropertyPane_Layout_Vertical: 'Org Chart',
     PropertyPane_Layout_Horizontal: 'Left to Right',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Org stats bar',
     PropertyPane_DeptFilter_Label: 'Department filter',
     PropertyPane_UserFilter_Label: 'User type filter (members / guests)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Department filter',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Office filter',
     PropertyPane_Visible: 'Visible',
     PropertyPane_Hidden: 'Hidden',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Drill-Down',
-    Chart_Layout_Vertical: 'Top Down',
+    Chart_Layout_Vertical: 'Org Chart',
     Chart_Layout_Horizontal: 'Left to Right',
     Chart_SearchPlaceholder: 'Search people...',
     Chart_SearchAria: 'Search people',

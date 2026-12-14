@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — 超特大 (XXXL)',
     PropertyPane_DefaultLayout_Label: '默认组织结构图布局',
     PropertyPane_Layout_Drill: '逐级下钻',
-    PropertyPane_Layout_Vertical: '自上而下',
+    PropertyPane_Layout_Vertical: '组织结构图',
     PropertyPane_Layout_Horizontal: '从左到右',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: '组织统计栏',
     PropertyPane_DeptFilter_Label: '部门筛选器',
     PropertyPane_UserFilter_Label: '用户类型筛选器（成员 / 来宾）',
+    PropertyPane_DirectoryDeptFilter_Label: '部门筛选器',
+    PropertyPane_DirectoryOfficeFilter_Label: '办公地点筛选器',
     PropertyPane_Visible: '显示',
     PropertyPane_Hidden: '隐藏',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: '逐级下钻',
-    Chart_Layout_Vertical: '自上而下',
+    Chart_Layout_Vertical: '组织结构图',
     Chart_Layout_Horizontal: '从左到右',
     Chart_SearchPlaceholder: '搜索人员...',
     Chart_SearchAria: '搜索人员',

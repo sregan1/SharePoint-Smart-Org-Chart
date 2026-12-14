@@ -64,7 +64,7 @@ define([], function () {
     PropertyPane_FontSize_175: '175% — XXXL',
     PropertyPane_DefaultLayout_Label: 'Tata Letak Bagan Organisasi Default',
     PropertyPane_Layout_Drill: 'Per Tingkat',
-    PropertyPane_Layout_Vertical: 'Atas ke Bawah',
+    PropertyPane_Layout_Vertical: 'Bagan Organisasi',
     PropertyPane_Layout_Horizontal: 'Kiri ke Kanan',
 
     // ── Property pane: Data Source ──
@@ -205,6 +205,8 @@ define([], function () {
     PropertyPane_Stats_Label: 'Bilah statistik organisasi',
     PropertyPane_DeptFilter_Label: 'Filter departemen',
     PropertyPane_UserFilter_Label: 'Filter jenis pengguna (anggota / tamu)',
+    PropertyPane_DirectoryDeptFilter_Label: 'Filter departemen',
+    PropertyPane_DirectoryOfficeFilter_Label: 'Filter kantor',
     PropertyPane_Visible: 'Terlihat',
     PropertyPane_Hidden: 'Tersembunyi',
 
@@ -300,7 +302,7 @@ define([], function () {
 
     // ── Org chart toolbar / shared chart chrome ──
     Chart_Layout_Drill: 'Per Tingkat',
-    Chart_Layout_Vertical: 'Atas ke Bawah',
+    Chart_Layout_Vertical: 'Bagan Organisasi',
     Chart_Layout_Horizontal: 'Kiri ke Kanan',
     Chart_SearchPlaceholder: 'Cari orang...',
     Chart_SearchAria: 'Cari orang',
